@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>💧 水分補給</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+:root {
+  --bg: #f0f8ff;
+  --bg2: #e8f4fd;
+  --surface: #ffffff;
+  --surface2: #f0f8ff;
+  --blue: #0ea5e9;
+  --blue2: #38bdf8;
+  --blue3: #7dd3fc;
+  --teal: #0d9488;
+  --text: #0c4a6e;
+  --muted: #7eb4d4;
+  --border: #bae6fd;
+  --accent: #06b6d4;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated water waves */
+body::before {
+  content: '';
+  position: fixed;
+  bottom: -40px; left: -10%;
+  width: 120%;
+  height: 200px;
+  background: linear-gradient(180deg, transparent, rgba(14,165,233,0.06));
+  border-radius: 50% 50% 0 0;
+  animation: wave 8s ease-in-out infinite;
+  pointer-events: none;
+}
+body::after {
+  content: '';
+  position: fixed;
+  bottom: -60px; left: -15%;
+  width: 130%;
+  height: 180px;
+  background: linear-gradient(180deg, transparent, rgba(14,165,233,0.04));
+  border-radius: 45% 55% 0 0;
+  animation: wave 11s ease-in-out infinite reverse;
+  pointer-events: none;
+}
+@keyframes wave { 0%,100%{transform:translateX(0)} 50%{transform:translateX(-4%)} }
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border-radius: 22px;
+  border: 1.5px solid var(--border);
+  box-shadow: 0 4px 24px rgba(14,165,233,0.08);
+}
+.header-icon {
+  width: 56px; height: 56px;
+  background: linear-gradient(135deg, var(--blue), var(--accent));
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 16px rgba(14,165,233,0.3);
+}
+h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+.header p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+.perm-banner {
+  background: rgba(14,165,233,0.07);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.perm-banner.hidden { display: none; }
+.btn-perm {
+  background: rgba(14,165,233,0.12);
+  border: 1px solid rgba(14,165,233,0.3);
+  color: var(--blue);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+/* Status card */
+.status-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 22px;
+  padding: 26px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 20px rgba(14,165,233,0.06);
+  transition: border-color 0.4s;
+}
+.status-card.warn { border-color: #fcd34d; }
+.status-card.over { border-color: #fca5a5; box-shadow: 0 4px 20px rgba(252,165,165,0.12); }
+
+.status-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+.status-left {}
+.elapsed-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.elapsed-time {
+  font-family: 'Outfit', sans-serif;
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: -2px;
+  line-height: 1;
+  color: var(--blue);
+  transition: color 0.4s;
+}
+.elapsed-time.warn { color: #d97706; }
+.elapsed-time.over { color: #dc2626; }
+.elapsed-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+/* Water glass visual */
+.glass-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.glass-svg { filter: drop-shadow(0 4px 8px rgba(14,165,233,0.2)); }
+.glass-label { font-size: 11px; color: var(--muted); font-family: 'Outfit', sans-serif; font-weight: 600; }
+
+.progress-track {
+  height: 8px;
+  background: var(--bg2);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue), var(--accent));
+  transition: width 1s linear, background 0.4s;
+  position: relative;
+  overflow: hidden;
+}
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  animation: shimmer 2s ease-in-out infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+.progress-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.progress-fill.over { background: linear-gradient(90deg, #ef4444, #f97316); animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from{opacity:0.7} to{opacity:1} }
+
+.hours-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg2);
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.hdot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.hdot.on { background: var(--blue); box-shadow: 0 0 6px var(--blue); animation: blink 2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.action-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 11px 20px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--blue), var(--accent));
+  color: white;
+  box-shadow: 0 4px 18px rgba(14,165,233,0.3);
+}
+.btn-primary:hover { box-shadow: 0 4px 28px rgba(14,165,233,0.45); transform: translateY(-1px); }
+.btn-sec {
+  background: var(--bg2);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+}
+.btn-sec:hover { border-color: var(--blue2); color: var(--blue); }
+
+/* Tips card */
+.tips-card {
+  background: var(--surface);
+  border: 1.5px solid rgba(14,165,233,0.25);
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 14px;
+}
+.tips-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.tips-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+.tips-body {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #3a7fa8;
+}
+.tips-next {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--blue);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: all 0.2s;
+}
+.tips-next:hover { background: rgba(14,165,233,0.06); }
+
+/* Intake tracker */
+.intake-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 20px rgba(14,165,233,0.05);
+}
+.intake-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.intake-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.intake-total {
+  font-family: 'Outfit', sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--blue);
+}
+.intake-unit { font-size: 14px; color: var(--muted); }
+.glass-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.glass-btn {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg2);
+  font-size: 22px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: grid;
+  place-items: center;
+}
+.glass-btn.filled {
+  background: rgba(14,165,233,0.12);
+  border-color: rgba(14,165,233,0.4);
+  filter: drop-shadow(0 0 4px rgba(14,165,233,0.3));
+}
+.glass-btn:hover:not(.filled) { border-color: var(--blue2); transform: scale(1.05); }
+.intake-goal { font-size: 12px; color: var(--muted); }
+.intake-achieved {
+  background: rgba(14,165,233,0.08);
+  border: 1px solid rgba(14,165,233,0.25);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--blue);
+  font-weight: 700;
+  display: none;
+  margin-top: 10px;
+}
+.intake-achieved.show { display: block; }
+
+/* Log */
+.log-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 20px rgba(14,165,233,0.05);
+}
+.log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.log-label { font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+.btn-export {
+  background: var(--bg2); border: 1.5px solid var(--border);
+  color: var(--muted); font-family: inherit; font-size: 12px;
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+}
+.btn-export:hover { color: var(--blue); border-color: rgba(14,165,233,0.3); }
+.log-list { max-height: 180px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.log-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.log-item:last-child { border-bottom: none; }
+.log-time { font-family: monospace; color: var(--blue); width: 75px; flex-shrink: 0; }
+.log-text { flex: 1; color: var(--text); }
+.log-date { color: var(--muted); font-size: 11px; }
+.log-empty { text-align: center; color: var(--muted); padding: 18px; font-size: 13px; }
+
+/* Alert overlay */
+.alert-overlay {
+  position: fixed; inset: 0;
+  background: rgba(240,248,255,0.9);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.alert-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from{opacity:0;transform:scale(0.96)} to{opacity:1;transform:scale(1)} }
+.alert-box {
+  background: white;
+  border: 2px solid rgba(14,165,233,0.3);
+  border-radius: 28px;
+  padding: 36px 28px;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(14,165,233,0.15);
+}
+.alert-emoji { font-size: 60px; display: block; margin-bottom: 12px; animation: drip 1.5s ease-in-out infinite; }
+@keyframes drip { 0%,100%{transform:translateY(0)} 60%{transform:translateY(5px)} }
+.alert-title { font-family: 'Outfit', sans-serif; font-size: 26px; font-weight: 900; color: var(--blue); margin-bottom: 8px; }
+.alert-msg { font-size: 14px; line-height: 1.8; color: var(--text); margin-bottom: 16px; }
+.alert-tip {
+  background: var(--bg2);
+  border-radius: 14px;
+  padding: 16px;
+  text-align: left;
+  margin-bottom: 20px;
+}
+.alert-tip-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--accent); text-transform: uppercase; margin-bottom: 4px; }
+.alert-tip-title { font-family: 'Outfit', sans-serif; font-size: 17px; font-weight: 800; margin-bottom: 4px; color: var(--text); }
+.alert-tip-desc { font-size: 13px; color: #3a7fa8; line-height: 1.6; }
+.alert-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* Praise overlay */
+.praise-overlay {
+  position: fixed; inset: 0;
+  background: rgba(240,248,255,0.92);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.praise-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+.praise-box {
+  background: white;
+  border: 2px solid rgba(14,165,233,0.25);
+  border-radius: 24px;
+  padding: 32px 28px;
+  max-width: 400px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(14,165,233,0.12);
+}
+.praise-emoji { font-size: 56px; display: block; margin-bottom: 12px; animation: pop 0.5s ease-out; }
+@keyframes pop { 0%{transform:scale(0.4) rotate(-15deg)} 70%{transform:scale(1.15) rotate(5deg)} 100%{transform:scale(1) rotate(0)} }
+.praise-title { font-family: 'Outfit', sans-serif; font-size: 22px; font-weight: 900; color: var(--blue); margin-bottom: 10px; }
+.praise-msg { font-size: 14px; line-height: 1.8; color: var(--text); margin-bottom: 20px; }
+.confetti-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.cp { position: absolute; animation: cffall 2s ease-in forwards; border-radius: 2px; }
+@keyframes cffall { 0%{transform:translateY(-10px) rotate(0); opacity:1} 100%{transform:translateY(110vh) rotate(720deg); opacity:0} }
+</style>
+</head>
+<body>
+<div class="confetti-wrap" id="confetti"></div>
+<div class="alert-overlay" id="alertOverlay">
+  <div class="alert-box">
+    <span class="alert-emoji">💧</span>
+    <div class="alert-title">水分補給の時間！</div>
+    <div class="alert-msg" id="alertMsg">60分が経過しました。<br>コップ1杯（200ml）の水を飲みましょう！</div>
+    <div class="alert-tip">
+      <div class="alert-tip-label">💡 今日の水分豆知識</div>
+      <div class="alert-tip-title" id="alertTipTitle">—</div>
+      <div class="alert-tip-desc" id="alertTipDesc">—</div>
+    </div>
+    <div class="alert-actions">
+      <button class="btn btn-primary" onclick="drinkWater()">💧 飲みました！</button>
+      <button class="btn btn-sec" onclick="dismissAlert()">あとで</button>
+    </div>
+  </div>
+</div>
+
+<div class="praise-overlay" id="praiseOverlay">
+  <div class="praise-box">
+    <span class="praise-emoji" id="praiseEmoji">💧</span>
+    <div class="praise-title" id="praiseTitle">水分補給完了！</div>
+    <div class="praise-msg" id="praiseMsg"></div>
+    <button class="btn btn-primary" onclick="closePraise()" style="margin:0 auto;">閉じる</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="header-icon">💧</div>
+    <div>
+      <h1>水分補給リマインダー</h1>
+      <p>60分ごとに水分補給を促し、体を内側から整えます</p>
+    </div>
+  </div>
+
+  <div class="perm-banner" id="permBanner">
+    <span>🔔</span><span>PC通知を有効にすると別タブでも気づけます</span>
+    <button class="btn-perm" onclick="reqNotif()">許可する</button>
+  </div>
+
+  <div class="status-card" id="statusCard">
+    <div class="status-top">
+      <div>
+        <div class="elapsed-label">経過時間</div>
+        <div class="elapsed-time" id="elapsedTime">00:00</div>
+        <div class="elapsed-sub" id="elapsedSub">次の補給まであと 60:00</div>
+      </div>
+      <div class="glass-wrap">
+        <svg class="glass-svg" width="56" height="72" viewBox="0 0 56 72">
+          <defs>
+            <clipPath id="glassClip">
+              <path d="M8 8 L48 8 L44 68 L12 68 Z"/>
+            </clipPath>
+          </defs>
+          <path d="M8 8 L48 8 L44 68 L12 68 Z" fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linejoin="round"/>
+          <rect id="waterLevel" x="8" y="40" width="40" height="30" fill="url(#waterGrad)" clip-path="url(#glassClip)" opacity="0.7"/>
+          <defs>
+            <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7dd3fc"/>
+              <stop offset="100%" stop-color="#0ea5e9"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="glass-label" id="glassLabel">0/8杯</div>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="hours-badge" style="margin-bottom:16px;">
+      <div class="hdot" id="hdot"></div>
+      <span id="htext">稼働中: 9:00〜17:00</span>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" onclick="drinkNow()">💧 今すぐ飲みました</button>
+      <button class="btn btn-sec" onclick="resetTimer()">↺ リセット</button>
+    </div>
+  </div>
+
+  <div class="tips-card">
+    <div class="tips-label">💡 水分・栄養の知識</div>
+    <div class="tips-title" id="tipsTitle">読み込み中...</div>
+    <div class="tips-body" id="tipsBody">...</div>
+    <button class="tips-next" onclick="nextTip()">✦ 次の豆知識</button>
+  </div>
+
+  <div class="intake-card">
+    <div class="intake-header">
+      <div class="intake-label">📊 今日の水分摂取量</div>
+      <div class="intake-total"><span id="intakeCount">0</span><span class="intake-unit">杯 / 200ml×8</span></div>
+    </div>
+    <div class="glass-row" id="glassRow"></div>
+    <div class="intake-goal">目標: 8杯（約1,600ml）を目安に</div>
+    <div class="intake-achieved" id="intakeAchieved">🎉 今日の目標 8杯達成！素晴らしいです！</div>
+  </div>
+
+  <div class="log-card">
+    <div class="log-header">
+      <div class="log-label">📋 補給ログ</div>
+      <button class="btn-export" onclick="exportLog()">📄 エクスポート</button>
+    </div>
+    <div class="log-list" id="logList"><div class="log-empty">まだ記録がありません</div></div>
+  </div>
+</div>
+
+<script>
+const INTERVAL = 60*60*1000;
+const START_H = 9, END_H = 17;
+
+const TIPS = [
+  { title:"脱水は1%で認知機能が低下", body:"体重の1%に相当する水分が失われるだけで、集中力・短期記憶・反応速度が落ちることが研究で示されています。喉が渇いた時点でも0.5〜1%の脱水が起きています。渇く前に飲む習慣が重要です。" },
+  { title:"水と電解質のバランス：ナトリウムの役割", body:"ナトリウムは細胞外液の主要な電解質で、水分を体内に保持し、神経・筋肉の正常な機能を維持します。大量の水だけを飲み続けると低ナトリウム血症になることも。スポーツ後はスポーツ飲料が効果的な場合があります。" },
+  { title:"カリウムで血圧をコントロール", body:"カリウムはナトリウムの排出を助け、血圧調整に関与します。バナナ・ほうれん草・豆類に豊富。デスクワーク中に血圧が上昇しやすい人は、水分補給と合わせてカリウム摂取を意識すると良いでしょう。" },
+  { title:"マグネシウム：現代人が最も不足しがちなミネラル", body:"筋肉の弛緩・神経の落ち着き・エネルギー産生の補助因子として300以上の酵素反応に関わります。不足すると筋けいれん・不眠・集中力低下の原因に。ナッツ類・種子・緑葉野菜に豊富です。" },
+  { title:"水分は老廃物の「搬送車」", body:"血液の約55%は血漿（ほぼ水）で構成されており、細胞から出た老廃物を腎臓へ運ぶ役割を担います。水分が不足すると老廃物が滞留し、疲労感・頭痛・肌荒れの原因になります。" },
+  { title:"亜鉛：免疫と集中力の要", body:"亜鉛は免疫細胞の生成・タンパク質合成・傷の治癒に不可欠です。また、認知機能・記憶の形成にも関与します。牡蠣・赤身肉・カシューナッツに豊富。水分補給と一緒に食事の栄養バランスも意識しましょう。" },
+  { title:"ビタミンC：水溶性だから毎日補給が必要", body:"ビタミンCは体に蓄積できない水溶性ビタミン。コラーゲン合成・抗酸化作用・鉄の吸収補助と多機能です。PC作業による眼精疲労の軽減にも関与。毎日こまめに摂取する必要があります。" },
+  { title:"腸と水分：第二の脳との関係", body:"腸内細菌は「腸脳軸」と呼ばれる経路でメンタルに影響を与えます。水分が不足すると腸の蠕動運動が低下し、腸内環境が悪化します。水を飲むことは腸活の第一歩でもあります。" },
+];
+
+let state = {
+  lastDrink: Date.now(),
+  alertShown: false,
+  intakeToday: 0,
+  todayDate: todayStr(),
+  log: [],
+  tipIdx: 0,
+  currentTip: null,
+};
+
+function todayStr() { return new Date().toLocaleDateString('ja-JP'); }
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('waterState') || '{}');
+    state.log = s.log || [];
+    if (s.todayDate === todayStr()) state.intakeToday = s.intakeToday || 0;
+    if (s.lastDrink && new Date(s.lastDrink).toDateString() === new Date().toDateString()) state.lastDrink = s.lastDrink;
+    state.todayDate = todayStr();
+  } catch(e) {}
+}
+
+function save() {
+  try {
+    localStorage.setItem('waterState', JSON.stringify({
+      log: state.log, intakeToday: state.intakeToday, todayDate: state.todayDate, lastDrink: state.lastDrink
+    }));
+  } catch(e) {}
+}
+
+function isWorking() { const h = new Date().getHours(); return h >= START_H && h < END_H; }
+
+function fmt(ms) {
+  const s = Math.floor(ms/1000);
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  const elapsed = now - state.lastDrink;
+  const remaining = Math.max(0, INTERVAL - elapsed);
+  const pct = Math.min(100, elapsed/INTERVAL*100);
+
+  const tEl = document.getElementById('elapsedTime');
+  const sEl = document.getElementById('elapsedSub');
+  const card = document.getElementById('statusCard');
+  const fill = document.getElementById('progressFill');
+
+  tEl.textContent = fmt(elapsed);
+  if (elapsed >= INTERVAL) {
+    tEl.className = 'elapsed-time over';
+    sEl.textContent = `⚠️ ${fmt(elapsed - INTERVAL)} 未補給が続いています`;
+    card.className = 'status-card over';
+    fill.className = 'progress-fill over';
+    if (!state.alertShown && isWorking()) triggerAlert();
+  } else if (elapsed > INTERVAL * 0.75) {
+    tEl.className = 'elapsed-time warn';
+    sEl.textContent = `あと ${fmt(remaining)} で補給タイム`;
+    card.className = 'status-card warn';
+    fill.className = 'progress-fill warn';
+  } else {
+    tEl.className = 'elapsed-time';
+    sEl.textContent = `次の補給まであと ${fmt(remaining)}`;
+    card.className = 'status-card';
+    fill.className = 'progress-fill';
+  }
+  fill.style.width = pct + '%';
+
+  document.getElementById('hdot').className = 'hdot' + (isWorking() ? ' on' : '');
+  document.getElementById('htext').textContent = isWorking() ? '稼働中: 9:00〜17:00' : '稼働時間外 (9:00〜17:00)';
+
+  // Update water glass animation
+  const glassFill = Math.min(1, elapsed/INTERVAL);
+  const yStart = 8 + (1 - glassFill) * 60;
+  const waterEl = document.getElementById('waterLevel');
+  if (waterEl) {
+    waterEl.setAttribute('y', yStart);
+    waterEl.setAttribute('height', 60 - (yStart - 8));
+  }
+
+  if (state.todayDate !== todayStr()) {
+    state.todayDate = todayStr();
+    state.intakeToday = 0;
+    save();
+    updateIntake();
+  }
+
+  updateTabTitle(elapsed);
+  if (Notification.permission !== 'default') document.getElementById('permBanner').classList.add('hidden');
+}, 1000);
+
+function updateTabTitle(elapsed) {
+  const over = elapsed >= INTERVAL;
+  if (over) {
+    document.title = '🚨 水分補給して！ | 水分リマインダー';
+    updateFavicon('🚨');
+  } else {
+    const pct = Math.floor(elapsed/INTERVAL*100);
+    const e = pct < 50 ? '💧' : pct < 80 ? '🔶' : '🔴';
+    document.title = `${e} ${fmt(elapsed)} | 水分リマインダー`;
+    updateFavicon(e);
+  }
+}
+
+function triggerAlert() {
+  state.alertShown = true;
+  const tip = TIPS[Math.floor(Math.random()*TIPS.length)];
+  state.currentTip = tip;
+  document.getElementById('alertTipTitle').textContent = tip.title;
+  document.getElementById('alertTipDesc').textContent = tip.body;
+  document.getElementById('alertOverlay').classList.add('show');
+  sendNotif('💧 水分補給の時間！', `コップ1杯の水を飲みましょう。今日 ${state.intakeToday} 杯目です。`);
+}
+
+function drinkWater() {
+  document.getElementById('alertOverlay').classList.remove('show');
+  recordDrink();
+}
+
+function drinkNow() { recordDrink(); }
+
+function recordDrink() {
+  state.lastDrink = Date.now();
+  state.alertShown = false;
+  state.intakeToday = Math.min(8, state.intakeToday + 1);
+  const entry = {
+    date: todayStr(),
+    time: new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),
+    text: `水分補給 (本日${state.intakeToday}杯目)`,
+  };
+  state.log.unshift(entry);
+  if (state.log.length > 200) state.log.pop();
+  save();
+  updateIntake();
+  renderLog();
+  showPraise();
+}
+
+function dismissAlert() { document.getElementById('alertOverlay').classList.remove('show'); }
+function resetTimer() { state.lastDrink = Date.now(); state.alertShown = false; save(); }
+
+function updateIntake() {
+  const n = state.intakeToday;
+  document.getElementById('intakeCount').textContent = n;
+  document.getElementById('glassLabel').textContent = `${n}/8杯`;
+  const row = document.getElementById('glassRow');
+  row.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement('button');
+    b.className = 'glass-btn' + (i < n ? ' filled' : '');
+    b.textContent = '💧';
+    b.onclick = () => { state.intakeToday = i + 1 <= state.intakeToday ? i : i + 1; save(); updateIntake(); };
+    row.appendChild(b);
+  }
+  const ach = document.getElementById('intakeAchieved');
+  if (n >= 8) { ach.classList.add('show'); launchConfetti(); }
+  else ach.classList.remove('show');
+}
+
+function renderLog() {
+  const el = document.getElementById('logList');
+  if (!state.log.length) { el.innerHTML = '<div class="log-empty">まだ記録がありません</div>'; return; }
+  el.innerHTML = state.log.slice(0,30).map(e =>
+    `<div class="log-item"><span class="log-time">${e.time}</span><span class="log-text">💧 ${e.text}</span><span class="log-date">${e.date}</span></div>`
+  ).join('');
+}
+
+function nextTip() {
+  state.tipIdx = (state.tipIdx + 1) % TIPS.length;
+  showTip();
+}
+
+function showTip() {
+  const t = TIPS[state.tipIdx];
+  document.getElementById('tipsTitle').textContent = t.title;
+  document.getElementById('tipsBody').textContent = t.body;
+}
+
+const PRAISES = [
+  { emoji:'💧', title:'グッドハイドレーション！', msg:'水分補給は脳の潤滑剤。これで集中力がリフレッシュされます。' },
+  { emoji:'🌊', title:'完璧なタイミング！', msg:'体が「ありがとう」と言っています。血液が巡り、老廃物が流れていきます。' },
+  { emoji:'✨', title:'小さな習慣、大きな効果！', msg:'1日8杯の習慣を続けると、肌・集中力・体の調子が変わります。' },
+  { emoji:'🐋', title:'水の達人！', msg:'細胞が喜んでいます。この調子で体を内側から整えていきましょう。' },
+  { emoji:'💎', title:'コンシステント！', msg:'継続は力。水分補給を習慣化できているあなたは素晴らしいです。' },
+];
+
+function showPraise() {
+  const p = PRAISES[Math.floor(Math.random()*PRAISES.length)];
+  document.getElementById('praiseEmoji').textContent = p.emoji;
+  document.getElementById('praiseTitle').textContent = p.title;
+  document.getElementById('praiseMsg').textContent = p.msg + (state.intakeToday >= 8 ? '\n\n🎉 今日の目標8杯達成！' : '');
+  document.getElementById('praiseOverlay').classList.add('show');
+}
+
+function closePraise() { document.getElementById('praiseOverlay').classList.remove('show'); }
+
+function exportLog() {
+  if (!state.log.length) { alert('記録がありません'); return; }
+  const byDate = {};
+  state.log.forEach(e => { if(!byDate[e.date]) byDate[e.date]=[]; byDate[e.date].push(e); });
+  let txt = `# 水分補給リマインダー ログ\nエクスポート: ${new Date().toLocaleString('ja-JP')}\n\n合計: ${state.log.length}回\n\n---\n\n`;
+  Object.keys(byDate).sort().reverse().forEach(d => {
+    txt += `## ${d}（${byDate[d].length}回）\n`;
+    byDate[d].forEach(e => txt += `- ${e.time} | ${e.text}\n`);
+    txt += '\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+  a.download = `水分補給ログ_${todayStr().replace(/\//g,'-')}.txt`;
+  a.click();
+}
+
+function reqNotif() {
+  Notification.requestPermission().then(p => { if(p==='granted') document.getElementById('permBanner').classList.add('hidden'); });
+}
+
+function sendNotif(title, body) {
+  if (Notification.permission==='granted') try { new Notification(title,{body}); } catch(e) {}
+}
+
+function updateFavicon(e) {
+  const c=document.createElement('canvas'); c.width=32; c.height=32;
+  const ctx=c.getContext('2d'); ctx.font='26px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(e,16,16);
+  let l=document.getElementById('fav')||document.createElement('link');
+  l.id='fav'; l.rel='icon'; l.href=c.toDataURL();
+  document.head.appendChild(l);
+}
+
+function launchConfetti() {
+  const colors=['#0ea5e9','#38bdf8','#7dd3fc','#06b6d4','#0d9488'];
+  const wrap=document.getElementById('confetti'); wrap.innerHTML='';
+  for(let i=0;i<50;i++){
+    const el=document.createElement('div'); el.className='cp';
+    el.style.cssText=`left:${Math.random()*100}%;background:${colors[i%colors.length]};animation-delay:${Math.random()*0.8}s;animation-duration:${1.5+Math.random()}s;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;border-radius:${Math.random()>0.5?'50%':'2px'};`;
+    wrap.appendChild(el);
+  }
+  setTimeout(()=>wrap.innerHTML='',3000);
+}
+
+if (Notification.permission==='granted') document.getElementById('permBanner').classList.add('hidden');
+load(); showTip(); updateIntake(); renderLog();
+</script>
+</body>
+</html>

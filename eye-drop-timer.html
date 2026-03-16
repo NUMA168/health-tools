@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>👁 目薬タイマー</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+:root {
+  --bg: #0b1118;
+  --surface: #131c26;
+  --surface2: #1a2535;
+  --mint: #34d399;
+  --mint2: #6ee7b7;
+  --teal: #2dd4bf;
+  --blue: #60a5fa;
+  --text: #e2f5ef;
+  --muted: #4a7c6e;
+  --border: #1e3a30;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 30% 20%, rgba(52,211,153,0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 70% 80%, rgba(45,212,191,0.04) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+
+/* Header */
+.header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 26px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+}
+.hicon {
+  width: 52px; height: 52px;
+  background: linear-gradient(135deg, var(--mint), var(--teal));
+  border-radius: 16px;
+  display: grid; place-items: center;
+  font-size: 24px;
+  box-shadow: 0 0 20px rgba(52,211,153,0.25);
+}
+h1 {
+  font-family: 'Sora', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.4px;
+}
+.header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Eye blink animation */
+.eye-anim {
+  width: 52px; height: 32px;
+  position: relative;
+  cursor: pointer;
+}
+.eye-outer {
+  width: 52px; height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 12px rgba(52,211,153,0.2);
+}
+.eye-iris {
+  width: 18px; height: 18px;
+  background: radial-gradient(circle at 40% 40%, #60a5fa, #1d4ed8);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.5);
+}
+.eye-pupil {
+  width: 8px; height: 8px;
+  background: #0a0a1a;
+  border-radius: 50%;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+}
+.eye-lid {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 0;
+  background: var(--surface);
+  transition: height 0.15s ease-in;
+}
+.eye-outer.blink .eye-lid { height: 100%; }
+
+.perm-banner {
+  background: rgba(52,211,153,0.06);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px;
+}
+.perm-banner.hidden { display: none; }
+.btn-perm {
+  background: rgba(52,211,153,0.1);
+  border: 1px solid rgba(52,211,153,0.25);
+  color: var(--mint);
+  font-family: inherit; font-size: 11px; padding: 5px 10px;
+  border-radius: 7px; cursor: pointer;
+}
+
+/* Interval selector */
+.interval-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.interval-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.interval-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.interval-btn {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--muted);
+  font-family: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+}
+.interval-btn.active {
+  background: rgba(52,211,153,0.1);
+  border-color: rgba(52,211,153,0.35);
+  color: var(--mint);
+}
+.interval-btn:hover:not(.active) { border-color: var(--mint); color: var(--mint2); }
+
+/* Status card */
+.status-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 26px;
+  margin-bottom: 14px;
+  transition: border-color 0.4s;
+}
+.status-card.warn { border-color: rgba(251,191,36,0.4); }
+.status-card.over { border-color: rgba(248,113,113,0.5); }
+
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 16px;
+}
+
+.elapsed-col {}
+.e-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 2px;
+  color: var(--muted); text-transform: uppercase; margin-bottom: 6px;
+}
+.e-time {
+  font-family: 'Sora', sans-serif;
+  font-size: 50px; font-weight: 800;
+  letter-spacing: -2px; line-height: 1;
+  color: var(--mint);
+  transition: color 0.4s;
+}
+.e-time.warn { color: #fbbf24; }
+.e-time.over { color: #f87171; }
+.e-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+/* Eye drop count */
+.drop-col { text-align: right; }
+.drop-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; letter-spacing: 1px; }
+.drop-count {
+  font-family: 'Sora', sans-serif;
+  font-size: 32px; font-weight: 800;
+  color: var(--teal); line-height: 1;
+}
+.drop-unit { font-size: 12px; color: var(--muted); }
+
+.prog-track { height: 7px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 18px; border: 1px solid var(--border); }
+.prog-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--mint), var(--teal));
+  transition: width 1s linear, background 0.4s;
+  position: relative; overflow: hidden;
+}
+.prog-fill::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent); animation:shimmer 2s ease-in-out infinite; }
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+.prog-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.prog-fill.over { background: linear-gradient(90deg, #ef4444, #f97316); animation: pls 1s ease-in-out infinite alternate; }
+@keyframes pls { from{opacity:0.7} to{opacity:1} }
+
+.hours-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--muted);
+  background: var(--surface2); padding: 5px 12px;
+  border-radius: 99px; border: 1px solid var(--border); margin-bottom: 16px;
+}
+.hdot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.hdot.on { background: var(--mint); box-shadow: 0 0 6px var(--mint); animation: blink 2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.action-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 11px 20px; border-radius: 14px;
+  font-family: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary {
+  background: linear-gradient(135deg, var(--mint), var(--teal));
+  color: #0b1118;
+  box-shadow: 0 4px 18px rgba(52,211,153,0.3);
+}
+.btn-primary:hover { box-shadow: 0 4px 28px rgba(52,211,153,0.45); transform: translateY(-1px); }
+.btn-sec { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-sec:hover { border-color: var(--mint); color: var(--mint); }
+
+/* Health tips card */
+.tips-card {
+  background: var(--surface);
+  border: 1px solid rgba(52,211,153,0.2);
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 14px;
+}
+.tips-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.tips-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 2px;
+  color: var(--mint); text-transform: uppercase;
+}
+.tips-category {
+  font-size: 10px; background: rgba(52,211,153,0.1);
+  border: 1px solid rgba(52,211,153,0.2); border-radius: 99px;
+  padding: 2px 8px; color: var(--mint); font-weight: 600;
+}
+.tips-title {
+  font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 700;
+  margin-bottom: 8px; color: var(--text);
+}
+.tips-body { font-size: 13px; line-height: 1.9; color: #7bbfae; }
+.tips-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.tips-next {
+  background: none; border: 1px solid var(--border);
+  color: var(--mint); font-family: inherit; font-size: 12px;
+  padding: 6px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+}
+.tips-next:hover { background: rgba(52,211,153,0.07); border-color: var(--mint); }
+.tips-cat-filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.cat-btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--muted); font-family: inherit; font-size: 11px;
+  padding: 4px 10px; border-radius: 99px; cursor: pointer; transition: all 0.2s;
+}
+.cat-btn.active { background: rgba(52,211,153,0.1); border-color: rgba(52,211,153,0.3); color: var(--mint); }
+
+/* Goal card */
+.goal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 22px; margin-bottom: 14px;
+}
+.goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.goal-label { font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+.goal-num { font-family: 'Sora', sans-serif; font-size: 20px; font-weight: 800; color: var(--mint); }
+.goal-bars { display: flex; gap: 6px; margin-bottom: 8px; }
+.goal-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--border); transition: all 0.5s; position: relative; overflow: hidden; }
+.goal-bar.done { background: linear-gradient(90deg, var(--mint), var(--teal)); border-color: transparent; box-shadow: 0 0 8px rgba(52,211,153,0.3); }
+.goal-bar.done::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent); animation:shimmer 2s ease-in-out infinite; }
+.goal-ach { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25); border-radius: 10px; padding: 10px; text-align: center; font-size: 14px; color: var(--mint); font-weight: 700; display: none; }
+.goal-ach.show { display: block; }
+
+/* Log */
+.log-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px 22px; }
+.log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.log-label { font-size: 11px; font-weight: 600; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+.btn-export { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-family: inherit; font-size: 12px; padding: 6px 12px; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+.btn-export:hover { color: var(--mint); border-color: rgba(52,211,153,0.3); }
+.log-list { max-height: 180px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.log-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.log-item:last-child { border-bottom: none; }
+.log-time { font-family: monospace; color: var(--mint); width: 75px; flex-shrink: 0; }
+.log-text { flex: 1; color: var(--text); }
+.log-date { color: var(--muted); font-size: 11px; }
+.log-empty { text-align: center; color: var(--muted); padding: 18px; font-size: 13px; }
+
+/* Alert overlay */
+.alert-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.88);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.alert-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+.alert-box {
+  background: var(--surface);
+  border: 1px solid rgba(52,211,153,0.35);
+  border-radius: 28px; padding: 36px 28px;
+  max-width: 460px; width: 100%; text-align: center;
+  box-shadow: 0 0 60px rgba(52,211,153,0.1);
+}
+.alert-emoji { font-size: 56px; display: block; margin-bottom: 12px; animation: pulse-eye 2s ease-in-out infinite; }
+@keyframes pulse-eye { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+.alert-title { font-family: 'Sora', sans-serif; font-size: 26px; font-weight: 800; color: var(--mint); margin-bottom: 8px; }
+.alert-msg { font-size: 14px; line-height: 1.8; color: var(--text); margin-bottom: 16px; }
+.alert-tip {
+  background: var(--surface2); border-radius: 14px; padding: 16px; text-align: left; margin-bottom: 20px;
+}
+.a-tip-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--teal); text-transform: uppercase; margin-bottom: 4px; }
+.a-tip-title { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
+.a-tip-desc { font-size: 13px; color: #7bbfae; line-height: 1.6; }
+.alert-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* Praise overlay */
+.praise-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.88);
+  backdrop-filter: blur(12px);
+  z-index: 100;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.praise-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+.praise-box {
+  background: var(--surface); border: 1px solid rgba(52,211,153,0.3);
+  border-radius: 24px; padding: 32px 28px;
+  max-width: 400px; width: 100%; text-align: center;
+  box-shadow: 0 0 40px rgba(52,211,153,0.1);
+}
+.praise-emoji { font-size: 56px; display: block; margin-bottom: 12px; animation: pop 0.5s ease-out; }
+@keyframes pop { 0%{transform:scale(0.4) rotate(-15deg)} 70%{transform:scale(1.15) rotate(5deg)} 100%{transform:scale(1) rotate(0)} }
+.praise-title { font-family: 'Sora', sans-serif; font-size: 22px; font-weight: 800; color: var(--mint); margin-bottom: 10px; }
+.praise-msg { font-size: 14px; line-height: 1.8; color: var(--text); margin-bottom: 20px; }
+.confetti-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.cp { position: absolute; animation: cffall 2s ease-in forwards; border-radius: 2px; }
+@keyframes cffall { 0%{transform:translateY(-10px) rotate(0);opacity:1} 100%{transform:translateY(110vh) rotate(720deg);opacity:0} }
+</style>
+</head>
+<body>
+<div class="confetti-wrap" id="confetti"></div>
+<div class="alert-overlay" id="alertOverlay">
+  <div class="alert-box">
+    <span class="alert-emoji">👁</span>
+    <div class="alert-title">目薬タイムです！</div>
+    <div class="alert-msg" id="alertMsg">設定した時間が経過しました。<br>目薬を差して、目を労わりましょう。</div>
+    <div class="alert-tip">
+      <div class="a-tip-label">💆 目の健康ケア</div>
+      <div class="a-tip-title" id="alertTipTitle">—</div>
+      <div class="a-tip-desc" id="alertTipDesc">—</div>
+    </div>
+    <div class="alert-actions">
+      <button class="btn btn-primary" onclick="doDrop()">👁 差しました</button>
+      <button class="btn btn-sec" onclick="dismissAlert()">あとで</button>
+    </div>
+  </div>
+</div>
+
+<div class="praise-overlay" id="praiseOverlay">
+  <div class="praise-box">
+    <span class="praise-emoji" id="praiseEmoji">✨</span>
+    <div class="praise-title" id="praiseTitle">目薬完了！</div>
+    <div class="praise-msg" id="praiseMsg"></div>
+    <button class="btn btn-primary" onclick="closePraise()" style="margin:0 auto;">閉じる</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="hicon">👁</div>
+    <div>
+      <h1>目薬・目のケアタイマー</h1>
+      <p>定期的な目薬と目のケアで、眼精疲労を予防</p>
+    </div>
+    <div class="eye-anim" onclick="triggerBlink()" title="クリックでまばたき">
+      <div class="eye-outer" id="eyeOuter">
+        <div class="eye-iris"><div class="eye-pupil"></div></div>
+        <div class="eye-lid" id="eyeLid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="perm-banner" id="permBanner">
+    <span>🔔</span><span>PC通知を有効にすると別タブでも気づけます</span>
+    <button class="btn-perm" onclick="reqNotif()">許可する</button>
+  </div>
+
+  <div class="interval-card">
+    <span class="interval-label">⏱ 通知間隔</span>
+    <div class="interval-btns">
+      <button class="interval-btn" onclick="setInterval2(30)" id="int30">30分</button>
+      <button class="interval-btn active" onclick="setInterval2(60)" id="int60">60分</button>
+      <button class="interval-btn" onclick="setInterval2(90)" id="int90">90分</button>
+      <button class="interval-btn" onclick="setInterval2(120)" id="int120">2時間</button>
+    </div>
+  </div>
+
+  <div class="status-card" id="statusCard">
+    <div class="status-row">
+      <div class="elapsed-col">
+        <div class="e-label">経過時間</div>
+        <div class="e-time" id="eTime">00:00</div>
+        <div class="e-sub" id="eSub">次のアラートまであと 60:00</div>
+      </div>
+      <div class="drop-col">
+        <div class="drop-label">今日の目薬</div>
+        <div class="drop-count"><span id="dropCount">0</span></div>
+        <div class="drop-unit">回 差しました</div>
+      </div>
+    </div>
+    <div class="prog-track">
+      <div class="prog-fill" id="progFill" style="width:0%"></div>
+    </div>
+    <div class="hours-badge" style="margin-bottom:16px;">
+      <div class="hdot" id="hdot"></div>
+      <span id="htext">稼働中: 9:00〜17:00</span>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" onclick="doDropNow()">👁 今すぐ差しました</button>
+      <button class="btn btn-sec" onclick="resetTimer()">↺ リセット</button>
+    </div>
+  </div>
+
+  <div class="tips-card">
+    <div class="tips-meta">
+      <div class="tips-label">💆 目・眼精疲労ケア</div>
+      <div class="tips-category" id="tipsCat">ツボ押し</div>
+    </div>
+    <div class="tips-title" id="tipsTitle">—</div>
+    <div class="tips-body" id="tipsBody">—</div>
+    <div class="tips-actions">
+      <button class="tips-next" onclick="nextTip()">✦ 次のケア方法</button>
+      <div class="tips-cat-filter">
+        <button class="cat-btn active" id="catAll" onclick="setCategory('all')">すべて</button>
+        <button class="cat-btn" id="catTsubo" onclick="setCategory('ツボ押し')">ツボ</button>
+        <button class="cat-btn" id="catStretch" onclick="setCategory('ストレッチ')">体操</button>
+        <button class="cat-btn" id="catKnowledge" onclick="setCategory('知識')">知識</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="goal-card">
+    <div class="goal-header">
+      <div class="goal-label">📊 今日の目標（4回）</div>
+      <div class="goal-num"><span id="goalCount">0</span>/4</div>
+    </div>
+    <div class="goal-bars" id="goalBars"></div>
+    <div class="goal-ach" id="goalAch">👁 今日の目標 4回達成！目の健康を守れています！</div>
+  </div>
+
+  <div class="log-card">
+    <div class="log-header">
+      <div class="log-label">📋 ケアログ</div>
+      <button class="btn-export" onclick="exportLog()">📄 エクスポート</button>
+    </div>
+    <div class="log-list" id="logList"><div class="log-empty">まだ記録がありません</div></div>
+  </div>
+</div>
+
+<script>
+const START_H = 9, END_H = 17;
+const CIRCUMF = 2 * Math.PI * 70;
+
+const TIPS = [
+  { cat:'ツボ押し', title:'睛明（せいめい）：目の疲れの特効ツボ', body:'目頭と鼻の付け根の間のくぼみを、両手の親指で軽く押します。5〜10秒プッシュ×5回。目の充血・疲れ・かすみに効果的。力を入れすぎず、「痛気持ちいい」程度が目安です。' },
+  { cat:'ツボ押し', title:'攅竹（さんちく）：眉頭のくぼみで眼精疲労解消', body:'眉毛の内端（眉頭）にあるくぼみを人差し指で押します。眼精疲労・頭痛・目のかすみに有効。左右同時に5秒プッシュを5回繰り返します。PC作業後の習慣にしましょう。' },
+  { cat:'ツボ押し', title:'太陽（たいよう）：こめかみのリリースポイント', body:'こめかみのくぼみ（目尻から少し外側で後ろ）を中指で優しく円を描くようにマッサージ。頭痛・目の疲れ・肩こりに効果的。30秒間、リズミカルに行います。' },
+  { cat:'ツボ押し', title:'風池（ふうち）：後頭部でリラックス全開', body:'首の後ろ、後頭部の髪の生え際にある左右のくぼみ。親指で斜め上方向に押します。眼精疲労だけでなく、首こり・肩こり・頭痛にも効果大。10秒×3回が目安。' },
+  { cat:'ストレッチ', title:'20-20-20ルール：科学的に証明された目の休息', body:'20分ごとに、20フィート（約6m）先を、20秒間見る。アメリカ眼科学会も推奨するシンプルなケア。遠くを見ることで毛様体筋の緊張が解け、目が本当に休まります。' },
+  { cat:'ストレッチ', title:'眼球ストレッチ：目の筋肉を動かす', body:'頭を動かさず、目だけを上下左右に動かします。次に斜め方向、そして時計回り・反時計回りに大きく円を描く。各5〜10回。眼筋の凝りをほぐし、血流を促進します。' },
+  { cat:'ストレッチ', title:'遠近交互フォーカス', body:'片手を目から30cm離し、指先を見る（5秒）→窓の外の遠い建物を見る（5秒）。これを10回繰り返す。毛様体筋のポンプ運動になり、調節機能の回復を助けます。' },
+  { cat:'ストレッチ', title:'温タオルで目をほぐす', body:'蒸しタオル（電子レンジで30秒）を目の上に1〜2分のせる。血行促進・マイボーム腺（目の油分を出す腺）の詰まり解消に効果的。ドライアイ改善にもなります。' },
+  { cat:'知識', title:'ブルーライトより問題なのは「距離と時間」', body:'ブルーライトの影響は議論がありますが、科学的に明確なのは「近距離を長時間見ることによる毛様体筋の疲労」です。定期的に遠くを見ることが最も効果的な対策です。' },
+  { cat:'知識', title:'ドライアイとまばたきの関係', body:'PC作業中、まばたきの回数は通常の1/3〜1/5に減少します（通常15〜20回/分→5〜7回）。意識的に「ゆっくりまばたき」をすることで涙液を均一に広げ、ドライアイを予防できます。' },
+  { cat:'知識', title:'目薬の正しい差し方', body:'差す前に手を洗い、目を天井に向けて下まぶたを軽く引き下げます。目薬は1〜2滴で十分（多すぎると流れる）。差したあと1〜2分は目を閉じ、目頭を軽く押さえると浸透効果UP。' },
+  { cat:'知識', title:'ルテインとゼアキサンチン：目のサプリ成分', body:'網膜の黄斑部に集中するカロテノイドで、青色光を吸収・フィルタリングします。ほうれん草・ケール・卵黄に豊富。継続的な摂取が加齢黄斑変性の予防に有効とされています。' },
+];
+
+let intervalMin = 60;
+let state = {
+  lastDrop: Date.now(),
+  alertShown: false,
+  dropsToday: 0,
+  todayDate: todayStr(),
+  log: [],
+  tipIdx: 0,
+  tipCategory: 'all',
+};
+
+function todayStr() { return new Date().toLocaleDateString('ja-JP'); }
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('eyeDropState') || '{}');
+    state.log = s.log || [];
+    if (s.todayDate === todayStr()) state.dropsToday = s.dropsToday || 0;
+    if (s.lastDrop && new Date(s.lastDrop).toDateString() === new Date().toDateString()) state.lastDrop = s.lastDrop;
+    if (s.intervalMin) { intervalMin = s.intervalMin; setInterval2(intervalMin, true); }
+    state.todayDate = todayStr();
+  } catch(e) {}
+}
+
+function save() {
+  try {
+    localStorage.setItem('eyeDropState', JSON.stringify({
+      log:state.log, dropsToday:state.dropsToday, todayDate:state.todayDate, lastDrop:state.lastDrop, intervalMin
+    }));
+  } catch(e) {}
+}
+
+function setInterval2(min, init) {
+  if (!init) { state.lastDrop = Date.now(); state.alertShown = false; }
+  intervalMin = min;
+  [30,60,90,120].forEach(m => {
+    const el = document.getElementById('int'+m);
+    if(el) el.className = 'interval-btn' + (m===min?' active':'');
+  });
+  save();
+}
+
+function isWorking() { const h = new Date().getHours(); return h >= START_H && h < END_H; }
+function fmt(ms) {
+  const s = Math.floor(ms/1000);
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  const INTERVAL = intervalMin * 60 * 1000;
+  const elapsed = now - state.lastDrop;
+  const remaining = Math.max(0, INTERVAL - elapsed);
+  const pct = Math.min(100, elapsed/INTERVAL*100);
+
+  const tEl = document.getElementById('eTime');
+  const sEl = document.getElementById('eSub');
+  const card = document.getElementById('statusCard');
+  const fill = document.getElementById('progFill');
+
+  tEl.textContent = fmt(elapsed);
+  if (elapsed >= INTERVAL) {
+    tEl.className = 'e-time over';
+    sEl.textContent = `⚠️ ${fmt(elapsed-INTERVAL)} 超過しています`;
+    card.className = 'status-card over';
+    fill.className = 'prog-fill over';
+    if (!state.alertShown && isWorking()) triggerAlert();
+  } else if (elapsed > INTERVAL * 0.75) {
+    tEl.className = 'e-time warn';
+    sEl.textContent = `あと ${fmt(remaining)} でアラート`;
+    card.className = 'status-card warn';
+    fill.className = 'prog-fill warn';
+  } else {
+    tEl.className = 'e-time';
+    sEl.textContent = `次のアラートまであと ${fmt(remaining)}`;
+    card.className = 'status-card';
+    fill.className = 'prog-fill';
+  }
+  fill.style.width = pct + '%';
+
+  document.getElementById('hdot').className = 'hdot' + (isWorking()?' on':'');
+  document.getElementById('htext').textContent = isWorking() ? '稼働中: 9:00〜17:00' : '稼働時間外 (9:00〜17:00)';
+  document.getElementById('dropCount').textContent = state.dropsToday;
+
+  if (state.todayDate !== todayStr()) {
+    state.todayDate = todayStr();
+    state.dropsToday = 0;
+    save(); updateGoal();
+  }
+  updateTabTitle(elapsed >= INTERVAL, elapsed);
+  if (Notification.permission !== 'default') document.getElementById('permBanner').classList.add('hidden');
+}, 1000);
+
+function updateTabTitle(over, elapsed) {
+  if (over) { document.title = '🚨 目薬タイム！ | 目薬タイマー'; updateFavicon('🚨'); }
+  else {
+    const p = Math.floor(elapsed/(intervalMin*60000)*100);
+    const e = p<50?'👁':p<80?'🟡':'🔴';
+    document.title = `${e} ${fmt(elapsed)} | 目薬タイマー`;
+    updateFavicon(e);
+  }
+}
+
+function triggerAlert() {
+  state.alertShown = true;
+  const t = getRandomTip();
+  document.getElementById('alertTipTitle').textContent = t.title;
+  document.getElementById('alertTipDesc').textContent = t.body;
+  document.getElementById('alertOverlay').classList.add('show');
+  sendNotif('👁 目薬タイムです！', `目薬を差して、目のケアをしましょう。`);
+}
+
+function getRandomTip() {
+  const pool = state.tipCategory === 'all' ? TIPS : TIPS.filter(t=>t.cat===state.tipCategory);
+  return pool[Math.floor(Math.random()*(pool.length||TIPS.length))];
+}
+
+function doDrop() { document.getElementById('alertOverlay').classList.remove('show'); recordDrop(); }
+function doDropNow() { recordDrop(); }
+function dismissAlert() { document.getElementById('alertOverlay').classList.remove('show'); }
+
+function recordDrop() {
+  state.lastDrop = Date.now();
+  state.alertShown = false;
+  state.dropsToday = Math.min(8, state.dropsToday + 1);
+  const entry = {
+    date: todayStr(),
+    time: new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),
+    text: `目薬 (本日${state.dropsToday}回目)`,
+  };
+  state.log.unshift(entry);
+  if (state.log.length > 200) state.log.pop();
+  save(); updateGoal(); renderLog(); showPraise();
+  triggerBlink();
+}
+
+function resetTimer() { state.lastDrop = Date.now(); state.alertShown = false; save(); }
+
+function updateGoal() {
+  const n = state.dropsToday;
+  document.getElementById('goalCount').textContent = n;
+  const bars = document.getElementById('goalBars');
+  bars.innerHTML = '';
+  for (let i=0;i<4;i++) {
+    const b = document.createElement('div');
+    b.className = 'goal-bar' + (i<n?' done':'');
+    bars.appendChild(b);
+  }
+  const ach = document.getElementById('goalAch');
+  if (n>=4) { ach.classList.add('show'); launchConfetti(); }
+  else ach.classList.remove('show');
+}
+
+function renderLog() {
+  const el = document.getElementById('logList');
+  if (!state.log.length) { el.innerHTML = '<div class="log-empty">まだ記録がありません</div>'; return; }
+  el.innerHTML = state.log.slice(0,30).map(e =>
+    `<div class="log-item"><span class="log-time">${e.time}</span><span class="log-text">👁 ${e.text}</span><span class="log-date">${e.date}</span></div>`
+  ).join('');
+}
+
+function setCategory(cat) {
+  state.tipCategory = cat;
+  ['All','Tsubo','Stretch','Knowledge'].forEach(c => {
+    const el = document.getElementById('cat'+c);
+    if(el) el.className = 'cat-btn';
+  });
+  document.getElementById('catAll').className = 'cat-btn' + (cat==='all'?' active':'');
+  document.getElementById('catTsubo').className = 'cat-btn' + (cat==='ツボ押し'?' active':'');
+  document.getElementById('catStretch').className = 'cat-btn' + (cat==='ストレッチ'?' active':'');
+  document.getElementById('catKnowledge').className = 'cat-btn' + (cat==='知識'?' active':'');
+  nextTip();
+}
+
+function nextTip() {
+  const pool = state.tipCategory === 'all' ? TIPS : TIPS.filter(t=>t.cat===state.tipCategory);
+  const arr = pool.length ? pool : TIPS;
+  state.tipIdx = (state.tipIdx + 1) % arr.length;
+  const t = arr[state.tipIdx];
+  document.getElementById('tipsTitle').textContent = t.title;
+  document.getElementById('tipsBody').textContent = t.body;
+  document.getElementById('tipsCat').textContent = t.cat;
+}
+
+function showTip() {
+  const t = TIPS[state.tipIdx % TIPS.length];
+  document.getElementById('tipsTitle').textContent = t.title;
+  document.getElementById('tipsBody').textContent = t.body;
+  document.getElementById('tipsCat').textContent = t.cat;
+}
+
+function triggerBlink() {
+  const eye = document.getElementById('eyeOuter');
+  eye.classList.add('blink');
+  setTimeout(() => eye.classList.remove('blink'), 200);
+}
+
+// Auto blink every 4-6 seconds
+setInterval(() => triggerBlink(), 4000 + Math.random()*2000);
+
+const PRAISES = [
+  { emoji:'👁', title:'目に優しいケア完了！', msg:'目薬を差すことで涙液のバランスが整い、ドライアイが予防されます。この習慣、続けましょう！' },
+  { emoji:'✨', title:'クリアビジョン！', msg:'目を労わる習慣は、長期的な視力保護につながります。素晴らしい取り組みです。' },
+  { emoji:'🌿', title:'目の健康を守った！', msg:'定期的なケアで眼精疲労の蓄積を防げます。今日も目が喜んでいますよ。' },
+  { emoji:'🔮', title:'澄んだ視界！', msg:'目薬の後は少し目を閉じると浸透効果がアップします。大切な目を守り続けてください。' },
+  { emoji:'💎', title:'コツコツ続ける達人！', msg:'目のケアは続けることが一番大切。あなたはそれができています。' },
+];
+
+function showPraise() {
+  const p = PRAISES[Math.floor(Math.random()*PRAISES.length)];
+  document.getElementById('praiseEmoji').textContent = p.emoji;
+  document.getElementById('praiseTitle').textContent = p.title;
+  document.getElementById('praiseMsg').textContent = p.msg + (state.dropsToday >= 4 ? '\n\n👁 今日の目標4回達成！' : '');
+  document.getElementById('praiseOverlay').classList.add('show');
+}
+
+function closePraise() { document.getElementById('praiseOverlay').classList.remove('show'); }
+
+function exportLog() {
+  if (!state.log.length) { alert('記録がありません'); return; }
+  const byDate = {};
+  state.log.forEach(e => { if(!byDate[e.date]) byDate[e.date]=[]; byDate[e.date].push(e); });
+  let txt = `# 目薬・目のケア ログ\nエクスポート: ${new Date().toLocaleString('ja-JP')}\n\n合計: ${state.log.length}回\n\n---\n\n`;
+  Object.keys(byDate).sort().reverse().forEach(d => {
+    txt += `## ${d}（${byDate[d].length}回）\n`;
+    byDate[d].forEach(e => txt += `- ${e.time} | ${e.text}\n`);
+    txt += '\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
+  a.download = `目薬ログ_${todayStr().replace(/\//g,'-')}.txt`;
+  a.click();
+}
+
+function reqNotif() {
+  Notification.requestPermission().then(p => { if(p==='granted') document.getElementById('permBanner').classList.add('hidden'); });
+}
+
+function sendNotif(title, body) {
+  if (Notification.permission==='granted') try { new Notification(title,{body}); } catch(e) {}
+}
+
+function updateFavicon(e) {
+  const c=document.createElement('canvas'); c.width=32; c.height=32;
+  const ctx=c.getContext('2d'); ctx.font='26px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(e,16,16);
+  let l=document.getElementById('fav')||document.createElement('link');
+  l.id='fav'; l.rel='icon'; l.href=c.toDataURL();
+  document.head.appendChild(l);
+}
+
+function launchConfetti() {
+  const colors=['#34d399','#6ee7b7','#2dd4bf','#60a5fa','#a78bfa'];
+  const wrap=document.getElementById('confetti'); wrap.innerHTML='';
+  for(let i=0;i<50;i++){
+    const el=document.createElement('div'); el.className='cp';
+    el.style.cssText=`left:${Math.random()*100}%;background:${colors[i%colors.length]};animation-delay:${Math.random()*0.8}s;animation-duration:${1.5+Math.random()}s;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;border-radius:${Math.random()>0.5?'50%':'2px'};`;
+    wrap.appendChild(el);
+  }
+  setTimeout(()=>wrap.innerHTML='',3000);
+}
+
+if (Notification.permission==='granted') document.getElementById('permBanner').classList.add('hidden');
+load(); showTip(); updateGoal(); renderLog();
+</script>
+</body>
+</html>

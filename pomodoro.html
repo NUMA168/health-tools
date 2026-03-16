@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 ポモドーロ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Noto+Serif+JP:wght@300;400;700&display=swap');
+
+:root {
+  --bg: #1a1208;
+  --surface: #231a0e;
+  --surface2: #2e2213;
+  --amber: #f59e0b;
+  --amber2: #fbbf24;
+  --red: #ef4444;
+  --green: #86efac;
+  --text: #fef3c7;
+  --muted: #92400e;
+  --border: #3d2b10;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Noto Serif JP', serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(245,158,11,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 80% 100%, rgba(239,68,68,0.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+/* Grain texture */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.header-icon {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 0 16px rgba(245,158,11,0.4));
+  animation: float 4s ease-in-out infinite;
+}
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--amber2);
+}
+.header p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+
+/* Mode toggle */
+.mode-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.mode-btn {
+  flex: 1;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-weight: 700;
+}
+.mode-btn.active {
+  background: rgba(245,158,11,0.12);
+  border-color: rgba(245,158,11,0.4);
+  color: var(--amber2);
+  box-shadow: 0 0 16px rgba(245,158,11,0.1);
+}
+.mode-btn:hover:not(.active) { border-color: var(--amber); color: var(--amber); }
+
+/* Main timer */
+.timer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 32px 24px;
+  margin-bottom: 16px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.timer-card::before {
+  content: '';
+  position: absolute;
+  top: -40px; left: 50%;
+  transform: translateX(-50%);
+  width: 200px; height: 200px;
+  background: radial-gradient(circle, rgba(245,158,11,0.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.phase-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+
+.ring-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+.ring-svg { transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--surface2); stroke-width: 10; }
+.ring-fill {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 565.48;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear, stroke 0.5s;
+  filter: drop-shadow(0 0 8px rgba(245,158,11,0.5));
+}
+.ring-fill.work { stroke: var(--amber); }
+.ring-fill.rest { stroke: var(--green); filter: drop-shadow(0 0 8px rgba(134,239,172,0.5)); }
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ring-container { position: relative; width: 200px; height: 200px; }
+.big-time {
+  font-family: 'Playfair Display', serif;
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--amber2);
+  letter-spacing: -2px;
+}
+.big-time.rest { color: var(--green); }
+.big-sub { font-size: 12px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; }
+
+.session-count {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.session-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  transition: all 0.4s;
+}
+.session-dot.done {
+  background: var(--amber);
+  border-color: var(--amber);
+  box-shadow: 0 0 8px rgba(245,158,11,0.5);
+}
+
+.ctrl-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 22px;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+}
+.btn:active { transform: scale(0.96); }
+.btn-start {
+  background: linear-gradient(135deg, var(--amber), #d97706);
+  color: #1a1208;
+  box-shadow: 0 4px 20px rgba(245,158,11,0.3);
+  padding: 12px 32px;
+  font-size: 16px;
+}
+.btn-start:hover { box-shadow: 0 4px 32px rgba(245,158,11,0.5); transform: translateY(-1px); }
+.btn-rest {
+  background: rgba(134,239,172,0.12);
+  color: var(--green);
+  border: 1px solid rgba(134,239,172,0.25);
+}
+.btn-skip {
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* Relaxation card */
+.relax-card {
+  background: var(--surface);
+  border: 1px solid rgba(134,239,172,0.2);
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 16px;
+  display: none;
+}
+.relax-card.show { display: block; animation: slideIn 0.4s ease; }
+@keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+.relax-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--green);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.relax-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+.relax-body {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #d6b96a;
+}
+.relax-next-btn {
+  background: none;
+  border: 1px solid rgba(134,239,172,0.2);
+  color: var(--green);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: all 0.2s;
+}
+.relax-next-btn:hover { background: rgba(134,239,172,0.08); }
+
+/* Notification permission */
+.perm-banner {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.2);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.perm-banner.hidden { display: none; }
+.btn-perm {
+  background: rgba(245,158,11,0.15);
+  border: 1px solid rgba(245,158,11,0.3);
+  color: var(--amber);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+/* Goal card */
+.goal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.goal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.goal-label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.goal-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  color: var(--amber2);
+}
+.goal-bars {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.goal-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  transition: all 0.5s;
+  position: relative; overflow: hidden;
+}
+.goal-bar.done {
+  background: linear-gradient(90deg, var(--amber), var(--amber2));
+  border-color: transparent;
+  box-shadow: 0 0 8px rgba(245,158,11,0.3);
+}
+.goal-bar.done::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent);
+  animation: shimmer 2s ease-in-out infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+.goal-achieved {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.25);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--amber2);
+  font-weight: 700;
+  display: none;
+}
+.goal-achieved.show { display: block; }
+
+/* Log */
+.log-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 22px;
+}
+.log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.log-label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.btn-export {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-export:hover { color: var(--amber); border-color: rgba(245,158,11,0.3); }
+.log-list { max-height: 180px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.log-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.log-item:last-child { border-bottom: none; }
+.log-time { font-family: monospace; color: var(--amber2); width: 75px; flex-shrink: 0; }
+.log-text { flex: 1; color: var(--text); }
+.log-date { color: var(--muted); font-size: 11px; }
+.log-empty { text-align: center; color: var(--muted); padding: 18px; font-size: 13px; }
+
+/* Praise overlay */
+.praise-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(10px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.praise-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+.praise-box {
+  background: var(--surface);
+  border: 1px solid rgba(245,158,11,0.35);
+  border-radius: 24px;
+  padding: 36px 28px;
+  max-width: 400px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(245,158,11,0.12);
+}
+.praise-emoji { font-size: 60px; display: block; margin-bottom: 12px; animation: pop 0.5s ease-out; }
+@keyframes pop { 0%{transform:scale(0.3) rotate(-20deg)} 70%{transform:scale(1.2) rotate(5deg)} 100%{transform:scale(1) rotate(0)} }
+.praise-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 24px;
+  color: var(--amber2);
+  margin-bottom: 10px;
+}
+.praise-msg { font-size: 14px; line-height: 1.8; color: var(--text); margin-bottom: 20px; }
+.confetti-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+.cp { position: absolute; animation: cffall 2s ease-in forwards; border-radius: 2px; }
+@keyframes cffall { 0%{transform:translateY(-10px) rotate(0); opacity:1} 100%{transform:translateY(110vh) rotate(720deg); opacity:0} }
+</style>
+</head>
+<body>
+<div class="confetti-wrap" id="confetti"></div>
+<div class="praise-overlay" id="praiseOverlay">
+  <div class="praise-box">
+    <span class="praise-emoji" id="praiseEmoji">🍅</span>
+    <div class="praise-title" id="praiseTitle">セッション完了！</div>
+    <div class="praise-msg" id="praiseMsg"></div>
+    <button class="btn btn-start" onclick="closePraise()" style="margin:0 auto;">閉じる</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <span class="header-icon">🍅</span>
+    <h1>ポモドーロタイマー</h1>
+    <p>集中と休憩のリズムで、深い作業状態へ</p>
+  </div>
+
+  <div class="perm-banner" id="permBanner">
+    <span>🔔</span><span>PC通知を有効にすると別タブでも気づけます</span>
+    <button class="btn-perm" onclick="reqNotif()">許可する</button>
+  </div>
+
+  <div class="mode-row">
+    <button class="mode-btn active" id="modeWork" onclick="setMode('work')">🍅 作業 25分</button>
+    <button class="mode-btn" id="modeShort" onclick="setMode('short')">☕ 短休憩 5分</button>
+    <button class="mode-btn" id="modeLong" onclick="setMode('long')">🌿 長休憩 15分</button>
+  </div>
+
+  <div class="timer-card">
+    <div class="phase-label" id="phaseLabel">作業セッション</div>
+    <div class="ring-wrap">
+      <div class="ring-container">
+        <svg class="ring-svg" width="200" height="200" viewBox="0 0 200 200">
+          <circle class="ring-track" cx="100" cy="100" r="90"/>
+          <circle class="ring-fill work" cx="100" cy="100" r="90" id="ringFill"/>
+        </svg>
+        <div class="ring-center">
+          <div class="big-time" id="bigTime">25:00</div>
+          <div class="big-sub" id="bigSub">準備完了</div>
+        </div>
+      </div>
+    </div>
+    <div class="session-count" id="sessionDots"></div>
+    <div class="ctrl-row">
+      <button class="btn btn-start" id="mainBtn" onclick="toggleTimer()">▶ スタート</button>
+      <button class="btn btn-skip" onclick="skipTimer()">→ スキップ</button>
+    </div>
+  </div>
+
+  <div class="relax-card" id="relaxCard">
+    <div class="relax-label">🌿 休憩のアイデア</div>
+    <div class="relax-title" id="relaxTitle">—</div>
+    <div class="relax-body" id="relaxBody">—</div>
+    <button class="relax-next-btn" onclick="nextRelax()">✦ 別の提案を見る</button>
+  </div>
+
+  <div class="goal-card">
+    <div class="goal-header">
+      <div class="goal-label">📊 今日の目標（4セッション）</div>
+      <div class="goal-num"><span id="goalCount">0</span>/4</div>
+    </div>
+    <div class="goal-bars" id="goalBars"></div>
+    <div class="goal-achieved" id="goalAchieved">🎯 今日の目標 4セッション達成！素晴らしい集中力です！</div>
+  </div>
+
+  <div class="log-card">
+    <div class="log-header">
+      <div class="log-label">📋 セッションログ</div>
+      <button class="btn-export" onclick="exportLog()">📄 エクスポート</button>
+    </div>
+    <div class="log-list" id="logList"><div class="log-empty">まだ記録がありません</div></div>
+  </div>
+</div>
+
+<script>
+const MODES = {
+  work:  { label:'作業セッション', time:25*60, ring:'work', emoji:'🍅' },
+  short: { label:'短い休憩',       time:5*60,  ring:'rest', emoji:'☕' },
+  long:  { label:'長い休憩',       time:15*60, ring:'rest', emoji:'🌿' },
+};
+const CIRCUMFERENCE = 2 * Math.PI * 90;
+
+const RELAX_IDEAS = [
+  { title:"4-7-8 呼吸法", body:"鼻から4秒吸い、7秒止めて、口から8秒で吐き出す。これを4サイクル繰り返します。副交感神経を活性化し、深いリラックスをもたらす呼吸法です。不安や緊張がすっと和らぎます。" },
+  { title:"ボディスキャン瞑想", body:"目を閉じて、足先から頭頂部へゆっくり意識を移動させます。各部位の感覚を「ただ観察」するだけ。緊張している部分があれば、息を吐くとともに力を抜きましょう。5分でも十分効果があります。" },
+  { title:"マインドフルネス・コーヒーブレイク", body:"お茶やコーヒーを一杯いれましょう。香り・温度・味を「今この瞬間」に集中して感じる。スマホを置いて、ただ飲む。これだけで頭が驚くほどクリアになります。" },
+  { title:"窓の外を1分間眺める", body:"遠くを見ることで、近くにピントを合わせ続けた目の筋肉がほぐれます。空・木・建物など、自然なものを意識的に眺めましょう。心理的にも「遠くを見る＝未来を考える」効果があります。" },
+  { title:"軽い首・肩のリセット", body:"頭を右にゆっくり倒し30秒、左も同様に。次に肩を大きくゆっくり後回し10回。PC作業で固まった首肩の筋膜をほぐします。力を入れず、重力に任せるのがコツです。" },
+  { title:"5-4-3-2-1 グラウンディング", body:"見えるもの5つ、触れるもの4つ、聞こえるもの3つ、匂い2つ、味1つを確認する。過去・未来から今この瞬間に意識を引き戻すマインドフルネスの基本技法です。思考の過集中に効きます。" },
+  { title:"短時間昼寝 (ナップ)", body:"椅子に座ったまま、目を閉じてただ休む。眠れなくてもOK。10〜20分の休息が認知機能を回復させます。アラームをセットしてから目を閉じるだけで十分。ポモドーロ長休憩の活用に最適です。" },
+  { title:"落書き・手書きメモ", body:"紙に何でもいいので書いたり描いたりする。頭の中を「外に出す」作業は、ワーキングメモリを解放します。次の作業セッションで思考がクリアになる準備にもなります。" },
+];
+
+let state = {
+  mode: 'work',
+  running: false,
+  remaining: MODES.work.time,
+  interval: null,
+  sessions: 0, // today completed work sessions
+  todayDate: todayStr(),
+  log: [],
+  relaxIdx: 0,
+};
+
+function todayStr() { return new Date().toLocaleDateString('ja-JP'); }
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('pomodoroState') || '{}');
+    state.log = s.log || [];
+    if (s.todayDate === todayStr()) state.sessions = s.sessions || 0;
+    state.todayDate = todayStr();
+  } catch(e) {}
+}
+
+function save() {
+  try {
+    localStorage.setItem('pomodoroState', JSON.stringify({
+      log: state.log, sessions: state.sessions, todayDate: state.todayDate
+    }));
+  } catch(e) {}
+}
+
+function setMode(m) {
+  if (state.running) return;
+  state.mode = m;
+  state.remaining = MODES[m].time;
+  ['work','short','long'].forEach(k => document.getElementById('mode'+k.charAt(0).toUpperCase()+k.slice(1)).classList.toggle('active', k===m));
+  updateDisplay();
+  document.getElementById('relaxCard').classList.remove('show');
+  if (m !== 'work') showRelax();
+}
+
+function toggleTimer() {
+  if (state.running) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  state.running = true;
+  document.getElementById('mainBtn').textContent = '⏸ 一時停止';
+  updateFavicon(MODES[state.mode].emoji);
+  document.title = `${MODES[state.mode].emoji} 実行中 | ポモドーロ`;
+  state.interval = setInterval(tick, 1000);
+}
+
+function pauseTimer() {
+  state.running = false;
+  clearInterval(state.interval);
+  document.getElementById('mainBtn').textContent = '▶ 再開';
+}
+
+function skipTimer() {
+  clearInterval(state.interval);
+  state.running = false;
+  completeSession(false);
+}
+
+function tick() {
+  state.remaining--;
+  updateDisplay();
+  if (state.remaining <= 0) {
+    clearInterval(state.interval);
+    state.running = false;
+    completeSession(true);
+  }
+}
+
+function completeSession(natural) {
+  const m = MODES[state.mode];
+  sendNotif(`${m.emoji} ${m.label}完了！`, state.mode === 'work' ? '休憩を取りましょう' : '次の作業を始めましょう');
+
+  if (state.mode === 'work') {
+    state.sessions = Math.min(4, state.sessions + 1);
+    const entry = {
+      date: todayStr(),
+      time: new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),
+      text: '作業セッション完了',
+    };
+    state.log.unshift(entry);
+    if (state.log.length > 100) state.log.pop();
+    save();
+    updateGoal();
+    renderLog();
+    showPraise();
+  } else {
+    showRelax();
+    document.getElementById('mainBtn').textContent = '▶ スタート';
+    document.title = '🍅 ポモドーロ';
+    updateFavicon('🍅');
+  }
+}
+
+function updateDisplay() {
+  const m = MODES[state.mode];
+  const total = m.time;
+  const m2 = Math.floor(state.remaining / 60);
+  const s = state.remaining % 60;
+  document.getElementById('bigTime').textContent = `${String(m2).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.getElementById('bigTime').className = 'big-time' + (state.mode !== 'work' ? ' rest' : '');
+  document.getElementById('bigSub').textContent = state.running ? m.label : '準備完了';
+  document.getElementById('phaseLabel').textContent = m.label.toUpperCase();
+
+  const pct = state.remaining / total;
+  const offset = CIRCUMFERENCE * (1 - pct);
+  const ring = document.getElementById('ringFill');
+  ring.style.strokeDashoffset = offset;
+  ring.className = 'ring-fill ' + m.ring;
+
+  if (state.running) {
+    updateFavicon(m.emoji);
+    document.title = `${m.emoji} ${String(m2).padStart(2,'0')}:${String(s).padStart(2,'0')} | ポモドーロ`;
+  }
+
+  // Session dots (4 slots)
+  const dotsEl = document.getElementById('sessionDots');
+  dotsEl.innerHTML = '';
+  for (let i=0;i<4;i++) {
+    const d = document.createElement('div');
+    d.className = 'session-dot' + (i < state.sessions ? ' done' : '');
+    dotsEl.appendChild(d);
+  }
+}
+
+function showRelax() {
+  state.relaxIdx = Math.floor(Math.random() * RELAX_IDEAS.length);
+  renderRelax();
+  document.getElementById('relaxCard').classList.add('show');
+}
+
+function nextRelax() {
+  state.relaxIdx = (state.relaxIdx + 1) % RELAX_IDEAS.length;
+  renderRelax();
+}
+
+function renderRelax() {
+  const r = RELAX_IDEAS[state.relaxIdx];
+  document.getElementById('relaxTitle').textContent = r.title;
+  document.getElementById('relaxBody').textContent = r.body;
+}
+
+function updateGoal() {
+  const n = state.sessions;
+  document.getElementById('goalCount').textContent = n;
+  const bars = document.getElementById('goalBars');
+  bars.innerHTML = '';
+  for (let i=0;i<4;i++) {
+    const b = document.createElement('div');
+    b.className = 'goal-bar' + (i<n?' done':'');
+    bars.appendChild(b);
+  }
+  const ach = document.getElementById('goalAchieved');
+  if (n >= 4) { ach.classList.add('show'); launchConfetti(); }
+  else ach.classList.remove('show');
+}
+
+function renderLog() {
+  const el = document.getElementById('logList');
+  if (!state.log.length) { el.innerHTML = '<div class="log-empty">まだ記録がありません</div>'; return; }
+  el.innerHTML = state.log.slice(0,30).map(e =>
+    `<div class="log-item"><span class="log-time">${e.time}</span><span class="log-text">🍅 ${e.text}</span><span class="log-date">${e.date}</span></div>`
+  ).join('');
+}
+
+const PRAISES = [
+  { emoji:'🍅', title:'完璧な集中！', msg:'25分間、見事に集中できました。脳の疲労物質が溜まる前に休憩を取るのが、ポモドーロの真髄です。' },
+  { emoji:'⚡', title:'フロー状態！', msg:'集中力が研ぎ澄まされています。この調子で休憩も大切にしながら続けましょう。' },
+  { emoji:'🏯', title:'鉄の意志！', msg:'中断せずに完走しました。継続こそがスキルアップの最短ルートです。' },
+  { emoji:'🌸', title:'美しい集中！', msg:'時間を区切ることで、これほど深い集中が生まれます。あなたはそれを証明しました。' },
+  { emoji:'🔮', title:'ゾーンに入った！', msg:'このリズムを習慣化すると、1ヶ月後の生産性が驚くほど変わります。' },
+];
+
+function showPraise() {
+  const p = PRAISES[Math.floor(Math.random()*PRAISES.length)];
+  document.getElementById('praiseEmoji').textContent = p.emoji;
+  document.getElementById('praiseTitle').textContent = p.title;
+  document.getElementById('praiseMsg').textContent = p.msg + (state.sessions >= 4 ? '\n\n🎯 本日の目標 4セッション達成！' : '');
+  document.getElementById('praiseOverlay').classList.add('show');
+}
+
+function closePraise() {
+  document.getElementById('praiseOverlay').classList.remove('show');
+  // Auto switch to short break
+  if (state.mode === 'work') {
+    setMode(state.sessions % 4 === 0 ? 'long' : 'short');
+  } else {
+    setMode('work');
+  }
+  document.getElementById('mainBtn').textContent = '▶ スタート';
+}
+
+function exportLog() {
+  if (!state.log.length) { alert('記録がありません'); return; }
+  const byDate = {};
+  state.log.forEach(e => { if(!byDate[e.date]) byDate[e.date]=[]; byDate[e.date].push(e); });
+  let txt = `# ポモドーロタイマー セッションログ\nエクスポート: ${new Date().toLocaleString('ja-JP')}\n\n`;
+  txt += `合計セッション数: ${state.log.length}\n\n---\n\n`;
+  Object.keys(byDate).sort().reverse().forEach(d => {
+    txt += `## ${d}（${byDate[d].length}セッション）\n`;
+    byDate[d].forEach(e => txt += `- ${e.time} | ${e.text}\n`);
+    txt += '\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain;charset=utf-8'}));
+  a.download = `ポモドーロログ_${todayStr().replace(/\//g,'-')}.txt`;
+  a.click();
+}
+
+function reqNotif() {
+  Notification.requestPermission().then(p => {
+    if (p==='granted') document.getElementById('permBanner').classList.add('hidden');
+  });
+}
+
+function sendNotif(title, body) {
+  if (Notification.permission==='granted') {
+    try { new Notification(title, {body}); } catch(e) {}
+  }
+}
+
+function updateFavicon(emoji) {
+  const c = document.createElement('canvas'); c.width=32; c.height=32;
+  const ctx = c.getContext('2d');
+  ctx.font='26px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(emoji, 16, 16);
+  let lnk = document.getElementById('fav') || document.createElement('link');
+  lnk.id='fav'; lnk.rel='icon'; lnk.href=c.toDataURL();
+  document.head.appendChild(lnk);
+}
+
+function launchConfetti() {
+  const colors=['#f59e0b','#fbbf24','#86efac','#34d399','#fb923c'];
+  const wrap=document.getElementById('confetti'); wrap.innerHTML='';
+  for(let i=0;i<50;i++){
+    const el=document.createElement('div'); el.className='cp';
+    el.style.cssText=`left:${Math.random()*100}%;background:${colors[i%colors.length]};animation-delay:${Math.random()*0.8}s;animation-duration:${1.5+Math.random()}s;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;border-radius:${Math.random()>0.5?'50%':'2px'};`;
+    wrap.appendChild(el);
+  }
+  setTimeout(()=>wrap.innerHTML='', 3000);
+}
+
+if (Notification.permission==='granted') document.getElementById('permBanner').classList.add('hidden');
+load(); updateGoal(); renderLog(); updateDisplay();
+</script>
+</body>
+</html>

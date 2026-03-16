@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Health Tools | 無料の健康習慣ツール集</title>
+<meta name="description" content="PC作業中の健康習慣をサポートする無料ツール集。座りすぎ防止・ポモドーロタイマー・水分補給・目薬リマインダー。インストール不要、ブラウザで即使えます。">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;700;900&family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #f7f5f0;
+  --ink: #1a1612;
+  --ink2: #3d3830;
+  --muted: #9a9188;
+  --border: #e0dbd2;
+  --white: #ffffff;
+
+  --c1: #1a1612; /* sitting: charcoal */
+  --c2: #b45309; /* pomodoro: amber */
+  --c3: #0369a1; /* water: blue */
+  --c4: #065f46; /* eye: emerald */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Zen Kaku Gothic New', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 40px;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Diagonal decorative lines */
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -100px; right: -100px;
+  width: 600px; height: 600px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  top: -60px; right: -60px;
+  width: 400px; height: 400px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero-inner {
+  max-width: 900px;
+  margin: 0 auto;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 28px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease forwards;
+}
+.eyebrow-line {
+  width: 32px; height: 1px;
+  background: var(--muted);
+}
+
+.hero-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(48px, 8vw, 96px);
+  font-weight: 700;
+  line-height: 1.0;
+  letter-spacing: -2px;
+  margin-bottom: 12px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.1s forwards;
+}
+.hero-title em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.hero-subtitle {
+  font-size: clamp(15px, 2vw, 18px);
+  color: var(--ink2);
+  line-height: 1.8;
+  max-width: 520px;
+  margin-bottom: 48px;
+  font-weight: 300;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.2s forwards;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 40px;
+  flex-wrap: wrap;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.3s forwards;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.scroll-hint {
+  position: absolute;
+  bottom: 40px; left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.6s forwards;
+}
+.scroll-arrow {
+  width: 1px; height: 40px;
+  background: linear-gradient(to bottom, var(--muted), transparent);
+  animation: scrollPulse 2s ease-in-out infinite;
+}
+@keyframes scrollPulse { 0%,100%{opacity:0.4; transform:scaleY(1)} 50%{opacity:1; transform:scaleY(1.1)} }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── TOOLS GRID ── */
+.tools-section {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 80px 40px;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 48px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.section-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.section-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+
+.tool-card {
+  background: var(--white);
+  padding: 36px;
+  text-decoration: none;
+  color: inherit;
+  display: block;
+  transition: background 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.tool-card::before {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 100%; height: 3px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+.tool-card:nth-child(1)::before { background: var(--c1); }
+.tool-card:nth-child(2)::before { background: var(--c2); }
+.tool-card:nth-child(3)::before { background: var(--c3); }
+.tool-card:nth-child(4)::before { background: var(--c4); }
+
+.tool-card:hover { background: #fafaf8; }
+.tool-card:hover::before { transform: scaleX(1); }
+
+.tool-card:hover .tool-arrow {
+  transform: translate(4px, -4px);
+}
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.tool-emoji {
+  font-size: 36px;
+  line-height: 1;
+  display: block;
+}
+
+.tool-arrow {
+  font-size: 20px;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.tool-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.tool-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+}
+
+.tool-desc {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink2);
+  font-weight: 300;
+  margin-bottom: 20px;
+}
+
+.tool-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+/* ── FEATURES ── */
+.features-section {
+  background: var(--ink);
+  color: #f7f5f0;
+  padding: 80px 40px;
+}
+.features-inner {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.features-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 48px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #2d2923;
+}
+.features-header .section-num { color: #5a5550; }
+.features-header .section-title { color: #f7f5f0; }
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 32px;
+}
+.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feature-icon {
+  font-size: 24px;
+  width: 48px; height: 48px;
+  background: #2d2923;
+  border-radius: 12px;
+  display: grid; place-items: center;
+}
+.feature-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f7f5f0;
+}
+.feature-body {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #7a7268;
+  font-weight: 300;
+}
+
+/* ── HOW TO USE ── */
+.howto-section {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 80px 40px;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.step {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  gap: 24px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: start;
+}
+.step:last-child { border-bottom: none; }
+.step-num {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--muted);
+  padding-top: 4px;
+}
+.step-content {}
+.step-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  letter-spacing: -0.3px;
+}
+.step-body {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink2);
+  font-weight: 300;
+}
+.step-body code {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  background: var(--border);
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--ink);
+}
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 40px;
+  text-align: center;
+}
+.footer-inner {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.footer-brand {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+.footer-copy {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.footer-links {
+  display: flex;
+  gap: 20px;
+}
+.footer-links a {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+  letter-spacing: 1px;
+  transition: color 0.2s;
+}
+.footer-links a:hover { color: var(--ink); }
+
+/* Responsive */
+@media (max-width: 640px) {
+  .hero { padding: 60px 24px 80px; }
+  .tools-section, .howto-section { padding: 60px 24px; }
+  .features-section { padding: 60px 24px; }
+  footer { padding: 32px 24px; }
+  .tools-grid { grid-template-columns: 1fr; }
+  .hero-stats { gap: 24px; }
+  .footer-inner { flex-direction: column; text-align: center; }
+  .tool-card { padding: 28px 24px; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">
+      <span class="eyebrow-line"></span>
+      Free Health Tools for Desk Workers
+    </div>
+    <h1 class="hero-title">
+      健康習慣を、<br><em>仕事中に。</em>
+    </h1>
+    <p class="hero-subtitle">
+      PC作業中にありがちな「座りすぎ」「水分不足」「目の疲れ」をブラウザだけで解決。<br>
+      インストール不要・完全無料・ログエクスポート対応。
+    </p>
+    <div class="hero-stats">
+      <div class="stat">
+        <span class="stat-num">4</span>
+        <span class="stat-label">ツール</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">¥0</span>
+        <span class="stat-label">完全無料</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">0</span>
+        <span class="stat-label">インストール不要</span>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <div class="scroll-arrow"></div>
+  </div>
+</section>
+
+<!-- TOOLS -->
+<section class="tools-section">
+  <div class="section-header">
+    <span class="section-num">01</span>
+    <h2 class="section-title">ツール一覧</h2>
+  </div>
+  <div class="tools-grid">
+
+    <a class="tool-card" href="sitting-alert.html">
+      <div class="card-top">
+        <span class="tool-emoji">🪑</span>
+        <span class="tool-arrow">↗</span>
+      </div>
+      <span class="tool-num">TOOL 01</span>
+      <div class="tool-name">座りすぎ防止アラート</div>
+      <div class="tool-desc">
+        60分おきに立ち上がりを促し、初心者向けの3分間有酸素運動・筋トレを提案。
+        1日3回の目標達成で習慣化をサポートします。
+      </div>
+      <div class="tool-tags">
+        <span class="tag">60分アラート</span>
+        <span class="tag">運動提案</span>
+        <span class="tag">3分タイマー</span>
+        <span class="tag">ログ記録</span>
+      </div>
+    </a>
+
+    <a class="tool-card" href="pomodoro.html">
+      <div class="card-top">
+        <span class="tool-emoji">🍅</span>
+        <span class="tool-arrow">↗</span>
+      </div>
+      <span class="tool-num">TOOL 02</span>
+      <div class="tool-name">ポモドーロタイマー</div>
+      <div class="tool-desc">
+        25分集中・5分休憩のリズムで深い作業状態へ。休憩中には呼吸法・瞑想・
+        マインドフルネスなど8種のリラックスアイデアを提案。
+      </div>
+      <div class="tool-tags">
+        <span class="tag">25分集中</span>
+        <span class="tag">休憩提案</span>
+        <span class="tag">瞑想</span>
+        <span class="tag">セッション記録</span>
+      </div>
+    </a>
+
+    <a class="tool-card" href="water-reminder.html">
+      <div class="card-top">
+        <span class="tool-emoji">💧</span>
+        <span class="tool-arrow">↗</span>
+      </div>
+      <span class="tool-num">TOOL 03</span>
+      <div class="tool-name">水分補給リマインダー</div>
+      <div class="tool-desc">
+        60分ごとに水分補給を促し、1日8杯を管理。水分・電解質・ミネラルの
+        役割など体の科学的な豆知識も毎回提案。
+      </div>
+      <div class="tool-tags">
+        <span class="tag">60分アラート</span>
+        <span class="tag">1日8杯管理</span>
+        <span class="tag">栄養知識</span>
+        <span class="tag">ログ記録</span>
+      </div>
+    </a>
+
+    <a class="tool-card" href="eye-drop-timer.html">
+      <div class="card-top">
+        <span class="tool-emoji">👁</span>
+        <span class="tool-arrow">↗</span>
+      </div>
+      <span class="tool-num">TOOL 04</span>
+      <div class="tool-name">目薬・目のケアタイマー</div>
+      <div class="tool-desc">
+        30分〜2時間の間隔で目薬をリマインド。睛明・攅竹などのツボ押し、
+        眼球ストレッチ、20-20-20ルールなど目の健康法も提案。
+      </div>
+      <div class="tool-tags">
+        <span class="tag">間隔カスタム</span>
+        <span class="tag">ツボ押し</span>
+        <span class="tag">眼精疲労ケア</span>
+        <span class="tag">ログ記録</span>
+      </div>
+    </a>
+
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features-section">
+  <div class="features-inner">
+    <div class="features-header">
+      <span class="section-num">02</span>
+      <h2 class="section-title">共通機能</h2>
+    </div>
+    <div class="features-grid">
+      <div class="feature">
+        <div class="feature-icon">🔔</div>
+        <div class="feature-title">PC通知対応</div>
+        <div class="feature-body">ブラウザ通知を許可すると、別タブで作業中でもポップアップで知らせます。</div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🌐</div>
+        <div class="feature-title">ファビコンで状態確認</div>
+        <div class="feature-body">タブのアイコンとタイトルが状態に合わせて変化。一目で経過時間がわかります。</div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">習慣化トラッカー</div>
+        <div class="feature-body">1日の目標回数を設定・記録。達成すると紙吹雪で祝福、継続をサポートします。</div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📄</div>
+        <div class="feature-title">ログエクスポート</div>
+        <div class="feature-body">1ヶ月分の記録をテキストで書き出し。NotebookLMなどのAIツールで分析できます。</div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">💾</div>
+        <div class="feature-title">データはローカル保存</div>
+        <div class="feature-body">記録はすべてブラウザ内に保存。サーバー不要・アカウント不要・プライバシー安全。</div>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⚡</div>
+        <div class="feature-title">インストール不要</div>
+        <div class="feature-body">HTMLファイルをChromeで開くだけ。アプリのインストールは一切必要ありません。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW TO USE -->
+<section class="howto-section">
+  <div class="section-header">
+    <span class="section-num">03</span>
+    <h2 class="section-title">使い方</h2>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <span class="step-num">01</span>
+      <div class="step-content">
+        <div class="step-title">使いたいツールを開く</div>
+        <div class="step-body">上のツール一覧から使いたいものをクリック。Chromeで開くと全機能が使えます。</div>
+      </div>
+    </div>
+    <div class="step">
+      <span class="step-num">02</span>
+      <div class="step-content">
+        <div class="step-title">ブラウザ通知を許可する</div>
+        <div class="step-body">初回アクセス時に「通知を許可する」をクリック。別タブで作業中でもアラートが届くようになります。</div>
+      </div>
+    </div>
+    <div class="step">
+      <span class="step-num">03</span>
+      <div class="step-content">
+        <div class="step-title">タブを開いたままPC作業する</div>
+        <div class="step-body">タブを開いたまま普段通りに作業するだけ。タブのアイコン（<code>🟢🟡🔴</code>）で状態を確認できます。</div>
+      </div>
+    </div>
+    <div class="step">
+      <span class="step-num">04</span>
+      <div class="step-content">
+        <div class="step-title">アラートが来たら実行する</div>
+        <div class="step-body">時間が来るとPC通知が届きます。ツールに戻ってアクション（運動・水分補給など）を実行しましょう。</div>
+      </div>
+    </div>
+    <div class="step">
+      <span class="step-num">05</span>
+      <div class="step-content">
+        <div class="step-title">月末にログをエクスポート</div>
+        <div class="step-body">各ツールの「エクスポート」ボタンで記録をテキスト出力。NotebookLMに入れると振り返り分析ができます。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">Health Tools</div>
+    <div class="footer-copy">FREE · NO INSTALL · OPEN SOURCE</div>
+    <div class="footer-links">
+      <a href="https://github.com/NUMA168/health-tools" target="_blank">GitHub</a>
+      <a href="#tools">ツール一覧</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

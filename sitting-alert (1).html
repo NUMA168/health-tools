@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🪑 座りすぎ防止</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@300;400;700;900&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --accent: #4ade80;
+    --accent2: #22d3ee;
+    --warn: #fb923c;
+    --danger: #f87171;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --border: #2d3348;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 20% 20%, rgba(74,222,128,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(34,211,238,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .header-icon {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    flex-shrink: 0;
+    box-shadow: 0 0 20px rgba(74,222,128,0.3);
+  }
+  .header-text h1 {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .header-text p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Status Card */
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.5s;
+  }
+  .status-card.warning { border-color: rgba(251,146,60,0.5); }
+  .status-card.danger { border-color: rgba(248,113,113,0.6); }
+  .status-card.resting { border-color: rgba(74,222,128,0.4); }
+
+  .status-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .time-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 52px;
+    font-weight: 500;
+    letter-spacing: -2px;
+    line-height: 1;
+    margin-bottom: 4px;
+    transition: color 0.5s;
+  }
+  .time-display.ok { color: var(--accent); }
+  .time-display.warn { color: var(--warn); }
+  .time-display.over { color: var(--danger); }
+
+  .time-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  /* Progress bar */
+  .progress-track {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 1s linear, background 0.5s;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .progress-fill.warn { background: linear-gradient(90deg, var(--warn), #fbbf24); }
+  .progress-fill.over { background: linear-gradient(90deg, var(--danger), var(--warn)); animation: pulse-bar 1s ease-in-out infinite alternate; }
+  @keyframes pulse-bar { from { opacity: 0.7; } to { opacity: 1; } }
+
+  /* Operating hours */
+  .hours-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--surface2);
+    padding: 4px 10px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+  }
+  .hours-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .hours-dot.active {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Action buttons */
+  .action-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #16a34a);
+    color: #0f1117;
+    box-shadow: 0 4px 20px rgba(74,222,128,0.25);
+  }
+  .btn-primary:hover { box-shadow: 0 4px 28px rgba(74,222,128,0.4); transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .btn-danger {
+    background: rgba(248,113,113,0.15);
+    color: var(--danger);
+    border: 1px solid rgba(248,113,113,0.3);
+  }
+
+  /* Timer Card */
+  .timer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .timer-card.active { display: block; border-color: rgba(34,211,238,0.4); }
+
+  .timer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  .timer-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--accent2);
+    text-transform: uppercase;
+  }
+  .exercise-name {
+    font-size: 20px;
+    font-weight: 900;
+    margin-top: 4px;
+  }
+
+  .timer-circle-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 20px 0;
+  }
+  .timer-circle {
+    position: relative;
+    width: 160px; height: 160px;
+  }
+  .timer-svg {
+    transform: rotate(-90deg);
+    position: absolute;
+    inset: 0;
+  }
+  .timer-track { fill: none; stroke: var(--surface2); stroke-width: 8; }
+  .timer-prog {
+    fill: none;
+    stroke: var(--accent2);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 439.82;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear;
+    filter: drop-shadow(0 0 6px rgba(34,211,238,0.6));
+  }
+  .timer-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .timer-countdown {
+    font-family: 'DM Mono', monospace;
+    font-size: 38px;
+    font-weight: 500;
+    color: var(--accent2);
+    line-height: 1;
+  }
+  .timer-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .exercise-desc {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  /* Goal tracker */
+  .goal-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .goal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .goal-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .goal-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .goal-dots {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .goal-dot {
+    flex: 1;
+    height: 8px;
+    border-radius: 99px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    transition: all 0.5s;
+    position: relative;
+    overflow: hidden;
+  }
+  .goal-dot.done {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    box-shadow: 0 0 10px rgba(74,222,128,0.3);
+  }
+  .goal-dot.done::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    animation: shimmer 2s ease-in-out infinite;
+  }
+  @keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+
+  .goal-achieved {
+    background: linear-gradient(135deg, rgba(74,222,128,0.1), rgba(34,211,238,0.1));
+    border: 1px solid rgba(74,222,128,0.3);
+    border-radius: 12px;
+    padding: 12px 16px;
+    text-align: center;
+    display: none;
+  }
+  .goal-achieved.show { display: block; }
+  .goal-achieved-text {
+    font-size: 20px;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Log section */
+  .log-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .log-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .log-list {
+    max-height: 200px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    flex-shrink: 0;
+    width: 80px;
+  }
+  .log-ex { color: var(--text); flex: 1; }
+  .log-date {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .empty-log {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 20px 0;
+  }
+
+  /* Notification overlay */
+  .notif-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .notif-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0; transform:scale(0.95)} to{opacity:1; transform:scale(1)} }
+
+  .notif-box {
+    background: var(--surface);
+    border: 1px solid rgba(251,146,60,0.4);
+    border-radius: 24px;
+    padding: 32px;
+    max-width: 440px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(251,146,60,0.1);
+  }
+  .notif-emoji { font-size: 56px; margin-bottom: 12px; display: block; animation: bounce 1s ease-in-out infinite alternate; }
+  @keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-8px)} }
+  .notif-title {
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--warn);
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+  }
+  .notif-msg {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  .notif-exercise {
+    background: var(--surface2);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+    text-align: left;
+  }
+  .notif-ex-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .notif-ex-name {
+    font-size: 17px;
+    font-weight: 900;
+    margin-bottom: 4px;
+  }
+  .notif-ex-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .notif-actions { display: flex; gap: 10px; justify-content: center; }
+
+  /* Praise overlay */
+  .praise-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .praise-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+  .praise-box {
+    background: var(--surface);
+    border: 1px solid rgba(74,222,128,0.4);
+    border-radius: 24px;
+    padding: 32px;
+    max-width: 400px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(74,222,128,0.15);
+  }
+  .praise-emoji { font-size: 64px; margin-bottom: 12px; display: block; animation: spin-bounce 0.6s ease-out; }
+  @keyframes spin-bounce { 0%{transform:rotate(-20deg) scale(0.5)} 60%{transform:rotate(10deg) scale(1.2)} 100%{transform:rotate(0) scale(1)} }
+  .praise-title {
+    font-size: 22px;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+  .praise-msg {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+
+  /* Notification permission banner */
+  .perm-banner {
+    background: rgba(251,146,60,0.1);
+    border: 1px solid rgba(251,146,60,0.3);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .perm-banner.hidden { display: none; }
+
+  /* Confetti */
+  .confetti-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 200;
+    overflow: hidden;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    animation: confetti-fall 2s ease-in forwards;
+  }
+  @keyframes confetti-fall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 8px 0 16px;
+  }
+  .section-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* Tab hint */
+  .tab-hint {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="confetti-container" id="confettiContainer"></div>
+
+<!-- Alert Overlay -->
+<div class="notif-overlay" id="notifOverlay">
+  <div class="notif-box">
+    <span class="notif-emoji">🧍</span>
+    <div class="notif-title">座りすぎです！</div>
+    <div class="notif-msg" id="notifMsg">60分が経過しました。<br>立ち上がって体を動かしましょう！</div>
+    <div class="notif-exercise" id="notifExercise">
+      <div class="notif-ex-label">🏃 今日のおすすめ運動</div>
+      <div class="notif-ex-name" id="notifExName">—</div>
+      <div class="notif-ex-desc" id="notifExDesc">—</div>
+    </div>
+    <div class="notif-actions">
+      <button class="btn btn-primary" onclick="startFromNotif()">▶ 運動開始</button>
+      <button class="btn btn-secondary" onclick="dismissNotif()">あとで</button>
+    </div>
+  </div>
+</div>
+
+<!-- Praise Overlay -->
+<div class="praise-overlay" id="praiseOverlay">
+  <div class="praise-box">
+    <span class="praise-emoji" id="praiseEmoji">🎉</span>
+    <div class="praise-title" id="praiseTitle">すばらしい！</div>
+    <div class="praise-msg" id="praiseMsg">よく頑張りました！</div>
+    <button class="btn btn-primary" onclick="closePraise()" style="margin: 0 auto;">閉じる</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <div class="header">
+    <div class="header-icon">🪑</div>
+    <div class="header-text">
+      <h1>座りすぎ防止アラート</h1>
+      <p>健康的なPC作業習慣をサポートします</p>
+    </div>
+  </div>
+
+  <!-- Notification Permission Banner -->
+  <div class="perm-banner" id="permBanner">
+    <span>🔔</span>
+    <span>PCの通知を有効にすると、別タブでも気づけます</span>
+    <button class="btn btn-secondary" style="padding:6px 12px; font-size:12px;" onclick="requestNotifPermission()">許可する</button>
+  </div>
+
+  <!-- Status Card -->
+  <div class="status-card" id="statusCard">
+    <div class="status-label">経過時間</div>
+    <div class="time-display ok" id="timeDisplay">00:00</div>
+    <div class="time-sub" id="timeSub">次のアラートまであと 60:00</div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <div class="hours-badge">
+        <div class="hours-dot" id="hoursDot"></div>
+        <span id="hoursText">稼働時間: 9:00〜17:00</span>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary" onclick="openTimerNow()" id="startBtn">▶ 今すぐ運動開始</button>
+      <button class="btn btn-secondary" onclick="resetTimer()">↺ リセット</button>
+    </div>
+    <div class="tab-hint">💡 タブのタイトルとファビコンで状態が確認できます</div>
+  </div>
+
+  <!-- Timer Card -->
+  <div class="timer-card" id="timerCard">
+    <div class="timer-header">
+      <div>
+        <div class="timer-title">🏃 運動タイマー</div>
+        <div class="exercise-name" id="timerExName">—</div>
+      </div>
+    </div>
+    <div class="exercise-desc" id="timerExDesc">—</div>
+    <div class="timer-circle-wrap">
+      <div class="timer-circle">
+        <svg class="timer-svg" width="160" height="160" viewBox="0 0 160 160">
+          <circle class="timer-track" cx="80" cy="80" r="70"/>
+          <circle class="timer-prog" cx="80" cy="80" r="70" id="timerProg"/>
+        </svg>
+        <div class="timer-inner">
+          <div class="timer-countdown" id="timerCountdown">3:00</div>
+          <div class="timer-label">残り時間</div>
+        </div>
+      </div>
+    </div>
+    <div class="action-row" style="justify-content:center;">
+      <button class="btn btn-danger" onclick="cancelTimer()">✕ キャンセル</button>
+    </div>
+  </div>
+
+  <!-- Goal Card -->
+  <div class="goal-card">
+    <div class="goal-header">
+      <div class="goal-title">📊 今日の目標</div>
+      <div class="goal-count"><span id="goalCount">0</span> / 3 回</div>
+    </div>
+    <div class="goal-dots">
+      <div class="goal-dot" id="dot0"></div>
+      <div class="goal-dot" id="dot1"></div>
+      <div class="goal-dot" id="dot2"></div>
+    </div>
+    <div class="goal-achieved" id="goalAchieved">
+      <div class="goal-achieved-text">🎯 目標達成！素晴らしい習慣です！</div>
+    </div>
+    <p class="section-note" id="goalDate"></p>
+  </div>
+
+  <!-- Log Card -->
+  <div class="log-card">
+    <div class="log-header">
+      <div class="log-title">📋 運動ログ</div>
+      <button class="btn btn-secondary" style="font-size:12px; padding:7px 12px;" onclick="exportLog()">📄 エクスポート</button>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="empty-log">まだ記録がありません</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== DATA & STATE =====
+const ALERT_INTERVAL = 60 * 60 * 1000; // 60 minutes
+const TIMER_DURATION = 3 * 60; // 3 minutes in seconds
+const START_HOUR = 9;
+const END_HOUR = 17;
+const CIRCUMFERENCE = 2 * Math.PI * 70; // ~439.82
+
+const EXERCISES = [
+  {
+    name: "スクワット10回",
+    desc: "足を肩幅に開き、ゆっくり腰を落とします。膝がつま先より前に出ないように注意。10回×1セット。太もも・お尻を鍛えます。",
+    emoji: "🦵"
+  },
+  {
+    name: "その場で足踏み3分",
+    desc: "背筋を伸ばしてその場で足踏み。膝を高く上げると効果UP！有酸素運動で血流を改善します。",
+    emoji: "🚶"
+  },
+  {
+    name: "立ったまま体側伸ばし",
+    desc: "両足を肩幅に開き、片手を上に伸ばして体を横に倒す。左右各30秒キープ。背中・脇腹の緊張をほぐします。",
+    emoji: "🙆"
+  },
+  {
+    name: "肩・首のストレッチ",
+    desc: "首をゆっくり左右・前後に倒す。肩を大きく回す（前後10回ずつ）。デスクワーク疲れの解消に最適。",
+    emoji: "💆"
+  },
+  {
+    name: "壁押しプッシュアップ10回",
+    desc: "壁から1歩離れて両手をつき、腕立て伏せの動作を壁で行う。胸・腕の筋肉を刺激。10回×1セット。",
+    emoji: "💪"
+  },
+  {
+    name: "つま先立ち＆かかと落とし",
+    desc: "つま先立ちを5秒キープ→かかとを床にドン！ふくらはぎポンプで血流促進。立ちながら20回繰り返す。",
+    emoji: "🦶"
+  },
+  {
+    name: "腰回しストレッチ",
+    desc: "両手を腰に当て、腰をゆっくり大きく円を描くように回す。左右各10回。腰痛予防・骨盤の血流改善に。",
+    emoji: "🔄"
+  },
+  {
+    name: "深呼吸＋背筋伸ばし",
+    desc: "椅子から立ち上がり、両手を組んで頭上に伸ばしながら深呼吸。ゆっくり吸って吐く×10回。気分もリセット！",
+    emoji: "🧘"
+  },
+];
+
+const PRAISE_MESSAGES = [
+  { emoji: "🏆", title: "チャンピオン！", msg: "完璧です！3分間しっかり動けましたね。体が喜んでいますよ！" },
+  { emoji: "🌟", title: "キラリと輝く！", msg: "その継続力、本物です。毎回きちんと体を動かせているのが素晴らしい！" },
+  { emoji: "🔥", title: "燃えてます！", msg: "いい運動でした！血流がよくなって、頭も冴えてきたはず。仕事もはかどりますよ！" },
+  { emoji: "💎", title: "ダイヤモンド級！", msg: "継続は力なり。あなたの健康習慣は確実に積み上がっています！" },
+  { emoji: "🎯", title: "ど真ん中！", msg: "バッチリです！3分間の運動で、疲労物質がリセットされました。" },
+  { emoji: "🌈", title: "カラフルな健康！", msg: "素晴らしい取り組みです！こんな感じで毎日続けると、1ヶ月後の体が変わりますよ。" },
+  { emoji: "⚡", title: "電撃の速さで完了！", msg: "さすがです！たった3分でも積み重ねれば大きな差になります。" },
+  { emoji: "🦋", title: "軽やかな一歩！", msg: "お見事！運動後は集中力が上がるという研究もあります。次の作業も頑張れます！" },
+  { emoji: "🏄", title: "波に乗ってます！", msg: "ナイス！定期的に動くことで、肩こり・腰痛の予防にもなります。" },
+  { emoji: "🎪", title: "パーフェクトショー！", msg: "完了です！体を動かした後の清々しさ、感じていただけましたか？" },
+];
+
+let state = {
+  sitStartTime: Date.now(),
+  timerActive: false,
+  timerRemaining: TIMER_DURATION,
+  timerInterval: null,
+  alertShown: false,
+  currentExercise: null,
+  log: [],
+  todayCount: 0,
+  todayDate: getTodayStr(),
+  praiseIndex: 0,
+};
+
+function getTodayStr() {
+  return new Date().toLocaleDateString('ja-JP', { year:'numeric', month:'2-digit', day:'2-digit' });
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('sittingAlertState');
+    if (!saved) return;
+    const parsed = JSON.parse(saved);
+    // Log: keep all
+    state.log = parsed.log || [];
+    // Today's count
+    if (parsed.todayDate === getTodayStr()) {
+      state.todayCount = parsed.todayCount || 0;
+    } else {
+      state.todayCount = 0;
+    }
+    state.todayDate = getTodayStr();
+    // Sit start time: restore if from today
+    if (parsed.sitStartTime && new Date(parsed.sitStartTime).toDateString() === new Date().toDateString()) {
+      state.sitStartTime = parsed.sitStartTime;
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('sittingAlertState', JSON.stringify({
+      sitStartTime: state.sitStartTime,
+      log: state.log,
+      todayCount: state.todayCount,
+      todayDate: state.todayDate,
+    }));
+  } catch(e) {}
+}
+
+// ===== NOTIFICATION =====
+function requestNotifPermission() {
+  if (!('Notification' in window)) { alert('このブラウザは通知に対応していません'); return; }
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') document.getElementById('permBanner').classList.add('hidden');
+  });
+}
+
+function sendDesktopNotif(title, body) {
+  if (Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🪑</text></svg>' });
+    } catch(e) {}
+  }
+}
+
+// ===== EXERCISE PICKER =====
+function pickExercise() {
+  const idx = Math.floor(Math.random() * EXERCISES.length);
+  return EXERCISES[idx];
+}
+
+// ===== TIMER =====
+function isWorkingHours() {
+  const h = new Date().getHours();
+  return h >= START_HOUR && h < END_HOUR;
+}
+
+function formatTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function updateFavicon(emoji) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32; canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '26px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 16, 16);
+  const link = document.getElementById('faviconLink') || document.createElement('link');
+  link.id = 'faviconLink';
+  link.rel = 'icon';
+  link.href = canvas.toDataURL();
+  document.head.appendChild(link);
+}
+
+function updateTabTitle(elapsed, isActive, isOverdue) {
+  if (isActive) {
+    document.title = `▶ 運動中 | 座りすぎ防止`;
+    updateFavicon('🏃');
+  } else if (isOverdue) {
+    document.title = `🚨 立ち上がって！ | 座りすぎ防止`;
+    updateFavicon('🚨');
+  } else {
+    const pct = Math.floor((elapsed / ALERT_INTERVAL) * 100);
+    const emoji = pct < 50 ? '🟢' : pct < 80 ? '🟡' : '🟠';
+    document.title = `${emoji} ${formatTime(elapsed)} | 座りすぎ防止`;
+    updateFavicon(pct < 50 ? '🪑' : pct < 80 ? '⚠️' : '🔴');
+  }
+}
+
+// Main tick
+setInterval(() => {
+  const now = Date.now();
+  const elapsed = now - state.sitStartTime;
+  const pct = Math.min(100, (elapsed / ALERT_INTERVAL) * 100);
+  const remaining = Math.max(0, ALERT_INTERVAL - elapsed);
+
+  if (!state.timerActive) {
+    // Update display
+    const display = document.getElementById('timeDisplay');
+    display.textContent = formatTime(elapsed);
+    const sub = document.getElementById('timeSub');
+    if (elapsed >= ALERT_INTERVAL) {
+      display.className = 'time-display over';
+      sub.textContent = `⚠️ ${formatTime(elapsed - ALERT_INTERVAL)} オーバーしています！`;
+      document.getElementById('statusCard').className = 'status-card danger';
+      document.getElementById('progressFill').className = 'progress-fill over';
+    } else if (elapsed > ALERT_INTERVAL * 0.75) {
+      display.className = 'time-display warn';
+      sub.textContent = `あと ${formatTime(remaining)} でアラート`;
+      document.getElementById('statusCard').className = 'status-card warning';
+      document.getElementById('progressFill').className = 'progress-fill warn';
+    } else {
+      display.className = 'time-display ok';
+      sub.textContent = `次のアラートまであと ${formatTime(remaining)}`;
+      document.getElementById('statusCard').className = 'status-card';
+      document.getElementById('progressFill').className = 'progress-fill';
+    }
+    document.getElementById('progressFill').style.width = pct + '%';
+
+    // Check alert
+    if (elapsed >= ALERT_INTERVAL && !state.alertShown && isWorkingHours()) {
+      triggerAlert();
+    }
+
+    updateTabTitle(elapsed, false, elapsed >= ALERT_INTERVAL);
+  }
+
+  // Working hours indicator
+  const active = isWorkingHours();
+  document.getElementById('hoursDot').className = 'hours-dot' + (active ? ' active' : '');
+  document.getElementById('hoursText').textContent = active ? '稼働中: 9:00〜17:00' : '稼働時間外 (9:00〜17:00)';
+
+  // Check date change
+  if (state.todayDate !== getTodayStr()) {
+    state.todayDate = getTodayStr();
+    state.todayCount = 0;
+    saveState();
+    updateGoal();
+  }
+
+  // Check notification permission banner
+  if (Notification.permission === 'granted' || Notification.permission === 'denied') {
+    document.getElementById('permBanner').classList.add('hidden');
+  }
+}, 1000);
+
+function triggerAlert() {
+  state.alertShown = true;
+  const ex = pickExercise();
+  state.currentExercise = ex;
+
+  document.getElementById('notifExName').textContent = `${ex.emoji} ${ex.name}`;
+  document.getElementById('notifExDesc').textContent = ex.desc;
+  document.getElementById('notifOverlay').classList.add('show');
+
+  sendDesktopNotif('🧍 座りすぎです！', `${ex.name}で3分間体を動かしましょう！`);
+}
+
+function dismissNotif() {
+  document.getElementById('notifOverlay').classList.remove('show');
+}
+
+function startFromNotif() {
+  dismissNotif();
+  startTimer(state.currentExercise);
+}
+
+function openTimerNow() {
+  const ex = pickExercise();
+  state.currentExercise = ex;
+  startTimer(ex);
+}
+
+function startTimer(ex) {
+  if (state.timerActive) return;
+  state.timerActive = true;
+  state.timerRemaining = TIMER_DURATION;
+
+  document.getElementById('timerCard').classList.add('active');
+  document.getElementById('timerExName').textContent = `${ex.emoji} ${ex.name}`;
+  document.getElementById('timerExDesc').textContent = ex.desc;
+  updateTimerDisplay();
+  updateTabTitle(0, true, false);
+
+  state.timerInterval = setInterval(() => {
+    state.timerRemaining--;
+    updateTimerDisplay();
+    if (state.timerRemaining <= 0) {
+      clearInterval(state.timerInterval);
+      completeTimer();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.timerRemaining / 60);
+  const s = state.timerRemaining % 60;
+  document.getElementById('timerCountdown').textContent = `${m}:${String(s).padStart(2,'0')}`;
+
+  // Circle progress
+  const pct = state.timerRemaining / TIMER_DURATION;
+  const offset = CIRCUMFERENCE * (1 - pct);
+  document.getElementById('timerProg').style.strokeDashoffset = offset;
+}
+
+function cancelTimer() {
+  clearInterval(state.timerInterval);
+  state.timerActive = false;
+  document.getElementById('timerCard').classList.remove('active');
+}
+
+function completeTimer() {
+  state.timerActive = false;
+  document.getElementById('timerCard').classList.remove('active');
+
+  // Log it
+  const now = new Date();
+  const entry = {
+    date: now.toLocaleDateString('ja-JP'),
+    time: now.toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'}),
+    exercise: state.currentExercise ? state.currentExercise.name : '運動',
+    emoji: state.currentExercise ? state.currentExercise.emoji : '🏃',
+  };
+  state.log.unshift(entry);
+  if (state.log.length > 100) state.log.pop();
+
+  // Today count
+  state.todayCount = Math.min(3, state.todayCount + 1);
+
+  // Reset sit timer
+  state.sitStartTime = Date.now();
+  state.alertShown = false;
+
+  saveState();
+  updateGoal();
+  renderLog();
+  showPraise();
+}
+
+function showPraise() {
+  const msgs = PRAISE_MESSAGES;
+  const p = msgs[Math.floor(Math.random() * msgs.length)];
+  document.getElementById('praiseEmoji').textContent = p.emoji;
+  document.getElementById('praiseTitle').textContent = p.title;
+  document.getElementById('praiseMsg').textContent = p.msg + (state.todayCount >= 3 ? '\n\n🎯 今日の目標を達成しました！' : '');
+  document.getElementById('praiseOverlay').classList.add('show');
+
+  if (state.todayCount >= 3) launchConfetti();
+}
+
+function closePraise() {
+  document.getElementById('praiseOverlay').classList.remove('show');
+}
+
+function resetTimer() {
+  state.sitStartTime = Date.now();
+  state.alertShown = false;
+  saveState();
+}
+
+// ===== GOAL =====
+function updateGoal() {
+  const n = state.todayCount;
+  document.getElementById('goalCount').textContent = n;
+  for (let i = 0; i < 3; i++) {
+    document.getElementById(`dot${i}`).className = 'goal-dot' + (i < n ? ' done' : '');
+  }
+  const achieved = document.getElementById('goalAchieved');
+  if (n >= 3) achieved.classList.add('show');
+  else achieved.classList.remove('show');
+  document.getElementById('goalDate').textContent = '対象日: ' + getTodayStr();
+}
+
+// ===== LOG =====
+function renderLog() {
+  const list = document.getElementById('logList');
+  if (state.log.length === 0) {
+    list.innerHTML = '<div class="empty-log">まだ記録がありません</div>';
+    return;
+  }
+  list.innerHTML = state.log.slice(0, 30).map(e =>
+    `<div class="log-item">
+      <span class="log-time">${e.time}</span>
+      <span class="log-ex">${e.emoji || '🏃'} ${e.exercise}</span>
+      <span class="log-date">${e.date}</span>
+    </div>`
+  ).join('');
+}
+
+function exportLog() {
+  if (state.log.length === 0) { alert('記録がありません'); return; }
+
+  // Group by date
+  const byDate = {};
+  state.log.forEach(e => {
+    if (!byDate[e.date]) byDate[e.date] = [];
+    byDate[e.date].push(e);
+  });
+
+  let text = `# 座りすぎ防止 運動ログ\nエクスポート日時: ${new Date().toLocaleString('ja-JP')}\n\n`;
+  text += `## サマリー\n`;
+  text += `記録件数: ${state.log.length} 回\n`;
+  text += `記録期間: ${state.log[state.log.length-1]?.date} 〜 ${state.log[0]?.date}\n\n`;
+  text += `---\n\n`;
+
+  Object.keys(byDate).sort().reverse().forEach(date => {
+    text += `## ${date}\n`;
+    byDate[date].forEach(e => {
+      text += `- ${e.time} | ${e.emoji || '🏃'} ${e.exercise}\n`;
+    });
+    text += `\n`;
+  });
+
+  text += `---\n*このログはNotebookLMや他のAIツールで分析できます*\n`;
+
+  const blob = new Blob([text], { type: 'text/plain; charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `運動ログ_${getTodayStr().replace(/\//g, '-')}.txt`;
+  a.click();
+}
+
+// ===== CONFETTI =====
+function launchConfetti() {
+  const colors = ['#4ade80','#22d3ee','#fb923c','#f472b6','#a78bfa','#fbbf24'];
+  const container = document.getElementById('confettiContainer');
+  container.innerHTML = '';
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left: ${Math.random() * 100}%;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      animation-delay: ${Math.random() * 0.8}s;
+      animation-duration: ${1.5 + Math.random() * 1}s;
+      width: ${6 + Math.random() * 8}px;
+      height: ${6 + Math.random() * 8}px;
+      border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+    `;
+    container.appendChild(el);
+  }
+  setTimeout(() => container.innerHTML = '', 3000);
+}
+
+// ===== INIT =====
+loadState();
+updateGoal();
+renderLog();
+
+// Check notification permission
+if ('Notification' in window && Notification.permission === 'granted') {
+  document.getElementById('permBanner').classList.add('hidden');
+}
+</script>
+</body>
+</html>
